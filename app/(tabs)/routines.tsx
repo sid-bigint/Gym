@@ -9,6 +9,7 @@ import { useScreenPadding } from '../../src/store/useScreenPadding';
 import { spacing, borderRadius, shadows } from '../../src/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
+import { isGifUrl } from '../../src/data/exerciseMedia';
 import { RoutineCard } from '../../src/components/RoutineCard';
 import { ProgramCard } from '../../src/components/ProgramCard';
 import { LogPastWorkoutModal } from '../../src/components/routines/LogPastWorkoutModal';
@@ -230,7 +231,7 @@ export default function RoutinesScreen() {
                                 routine.exercises.forEach((re: any) => {
                                     if (re.exercise?.images?.length > 0) {
                                         re.exercise.images.forEach((img: string) => {
-                                            if (typeof img === 'string' && img.length > 0) {
+                                            if (typeof img === 'string' && img.length > 0 && !isGifUrl(img)) {
                                                 allImages.push(img);
                                             }
                                         });
@@ -860,7 +861,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     scrollContent: {
-        paddingBottom: 100,
+        paddingBottom: 150,
     },
     statsRow: {
         flexDirection: 'row',

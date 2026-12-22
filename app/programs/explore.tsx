@@ -10,11 +10,23 @@ import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
 
 const { width } = Dimensions.get('window');
 
+// Rough muscle-group guess for program exercises that aren't in the built-in library.
+const guessMuscleGroup = (name: string): string => {
+    const n = name.toLowerCase();
+    if (/squat|lunge|leg|calf|glute|hip|clam|jump|step|box|hamstring|adduct|ankle|knee/.test(n)) return 'Legs';
+    if (/plank|crunch|sit|twist|wiper|hollow|bird|superman|dragon|wheel|l-sit|woodchop|pallof|cat /.test(n)) return 'Core';
+    if (/press|dip|push|fly|chest/.test(n)) return 'Chest';
+    if (/row|pull|face|lat|back/.test(n)) return 'Back';
+    if (/curl|tricep|bicep|wrist|pinch|carry/.test(n)) return 'Arms';
+    if (/shoulder|raise|delt|rotation/.test(n)) return 'Shoulders';
+    return 'Cardio/Full Body';
+};
+
 
 
 export default function ExploreRoutinesScreen() {
     const { colors } = useTheme();
-    const { exercises, routines, loadExercises, createRoutine } = useWorkoutStore();
+    const { exercises, routines, loadExercises, createRoutine, addExercise } = useWorkoutStore();
     const [selectedType, setSelectedType] = useState('All');
     const [selectedLevel, setSelectedLevel] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
@@ -77,14 +89,22 @@ export default function ExploreRoutinesScreen() {
                     continue;
                 }
 
-                const routineExercises = routineTemplate.exercises.map(te => {
-                    const ex = exercises.find(e => e.name.toLowerCase() === te.name.toLowerCase());
-                    return {
-                        exerciseId: ex ? ex.id : null,
-                        sets: te.sets,
-                        reps: te.reps
-                    };
-                }).filter(re => re.exerciseId !== null) as { exerciseId: number; sets: number; reps: number }[];
+                const routineExercises: { exerciseId: number; sets: number; reps: number }[] = [];
+                for (const te of routineTemplate.exercises) {
+                    // Look in the live store each time so exercises created earlier in this loop are found.
+                    let ex = useWorkoutStore.getState().exercises.find(e => e.name.toLowerCase() === te.name.toLowerCase());
+                    if (!ex) {
+                        // Not in the built-in library: create it as a custom exercise instead of dropping it.
+                        ex = await addExercise({
+                            name: te.name,
+                            muscleGroup: guessMuscleGroup(te.name),
+                            type: 'Other',
+                            instructions: [],
+                            images: [],
+                        });
+                    }
+                    routineExercises.push({ exerciseId: ex.id, sets: te.sets, reps: te.reps });
+                }
 
                 if (routineExercises.length > 0) {
                     await createRoutine(routineTemplate.name, routineExercises, bundle.id);

@@ -13,15 +13,15 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Workout A',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 5, reps: 5 },
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 5, reps: 5 },
-                    { name: 'Bent Over Barbell Row', sets: 5, reps: 5 }
+                    { name: 'Barbell Bench Press', sets: 5, reps: 5 },
+                    { name: 'Barbell Bent Over Row', sets: 5, reps: 5 }
                 ]
             },
             {
                 name: 'Workout B',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 5, reps: 5 },
-                    { name: 'Military Press', sets: 5, reps: 5 },
+                    { name: 'Lever Military Press', sets: 5, reps: 5 },
                     { name: 'Barbell Deadlift', sets: 1, reps: 5 }
                 ]
             }
@@ -40,19 +40,19 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Push Day',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 8 },
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Dips - Chest Version', sets: 3, reps: 12 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 15 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Chest Dip', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 15 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Pull Day',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 3, reps: 5 },
-                    { name: 'Pullups', sets: 3, reps: 10 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
+                    { name: 'Pull-Up', sets: 3, reps: 10 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
                     { name: 'Barbell Curl', sets: 3, reps: 10 },
                     { name: 'Face Pull', sets: 3, reps: 15 }
                 ]
@@ -61,10 +61,10 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Leg Day',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 8 },
-                    { name: 'Leg Press', sets: 3, reps: 12 },
-                    { name: 'Romanian Deadlift', sets: 3, reps: 10 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 },
-                    { name: 'Standing Calf Raises', sets: 4, reps: 15 }
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 12 },
+                    { name: 'Barbell Romanian Deadlift', sets: 3, reps: 10 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 },
+                    { name: 'Barbell Standing Calf Raise', sets: 4, reps: 15 }
                 ]
             }
         ]
@@ -84,35 +84,35 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Dumbbell Goblet Squat', sets: 3, reps: 12 },
                     { name: 'Dumbbell Bench Press', sets: 3, reps: 12 },
-                    { name: 'One Arm Dumbbell Row', sets: 3, reps: 12 },
-                    { name: 'Standing Dumbbell Press', sets: 3, reps: 12 }
+                    { name: 'Dumbbell One Arm Bent-Over Row', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Standing Overhead Press', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'DB Full Body B',
                 exercises: [
                     { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
-                    { name: 'Straight-Leg Dumbbell Deadlift', sets: 3, reps: 12 },
-                    { name: 'Dumbbell Flyes', sets: 3, reps: 15 },
-                    { name: 'Dumbbell Bicep Curl', sets: 3, reps: 12 }
+                    { name: 'Dumbbell Straight Leg Deadlift', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Fly', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Alternate Biceps Curl', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'DB Push',
                 exercises: [
                     { name: 'Dumbbell Bench Press', sets: 3, reps: 10 },
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Seated Dumbbell Press', sets: 3, reps: 12 },
-                    { name: 'Side Lateral Raise', sets: 3, reps: 15 }
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Dumbbell Seated Shoulder Press', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Lateral Raise', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'DB Pull',
                 exercises: [
-                    { name: 'One Arm Dumbbell Row', sets: 3, reps: 10 },
+                    { name: 'Dumbbell One Arm Bent-Over Row', sets: 3, reps: 10 },
                     { name: 'Dumbbell Shrug', sets: 3, reps: 15 },
-                    { name: 'Dumbbell Bicep Curl', sets: 3, reps: 12 },
-                    { name: 'Hammer Curls', sets: 3, reps: 12 }
+                    { name: 'Dumbbell Alternate Biceps Curl', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Hammer Curl', sets: 3, reps: 12 }
                 ]
             },
             {
@@ -120,8 +120,8 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Dumbbell Goblet Squat', sets: 4, reps: 12 },
                     { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
-                    { name: 'Straight-Leg Dumbbell Deadlift', sets: 3, reps: 12 },
-                    { name: 'Standing Dumbbell Calf Raise', sets: 3, reps: 15 }
+                    { name: 'Dumbbell Straight Leg Deadlift', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Standing Calf Raise', sets: 3, reps: 15 }
                 ]
             }
         ]
@@ -139,27 +139,27 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Full Body Circuit',
                 exercises: [
-                    { name: 'Pushups', sets: 3, reps: 15 },
+                    { name: 'Push-Up', sets: 3, reps: 15 },
                     { name: 'Bodyweight Squat', sets: 3, reps: 20 },
-                    { name: 'Lunges', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Lunge', sets: 3, reps: 15 },
                     { name: 'Plank', sets: 3, reps: 0 }, // 0 Reps implies time probably, need to handle
-                    { name: 'Mountain Climbers', sets: 3, reps: 20 }
+                    { name: 'Mountain Climber', sets: 3, reps: 20 }
                 ]
             },
             {
                 name: 'Upper Body Focus',
                 exercises: [
-                    { name: 'Pushups', sets: 4, reps: 12 },
-                    { name: 'Dips - Chest Version', sets: 3, reps: 10 }, // Assuming dips are possible on chairs
-                    { name: 'Pullups', sets: 3, reps: 8 },
+                    { name: 'Push-Up', sets: 4, reps: 12 },
+                    { name: 'Chest Dip', sets: 3, reps: 10 }, // Assuming dips are possible on chairs
+                    { name: 'Pull-Up', sets: 3, reps: 8 },
                     { name: 'Chin-Up', sets: 3, reps: 8 }
                 ]
             },
             {
                 name: 'Core Blaster',
                 exercises: [
-                    { name: 'Crunches', sets: 3, reps: 20 },
-                    { name: 'Leg Raise', sets: 3, reps: 15 },
+                    { name: 'Crunch Floor', sets: 3, reps: 20 },
+                    { name: 'Hanging Leg Raise', sets: 3, reps: 15 },
                     { name: 'Plank', sets: 3, reps: 60 },
                     { name: 'Russian Twist', sets: 3, reps: 20 }
                 ]
@@ -179,25 +179,25 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'GVT Chest & Back',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 10, reps: 10 },
-                    { name: 'Bent Over Barbell Row', sets: 10, reps: 10 },
-                    { name: 'Cable Crossover', sets: 3, reps: 12 }
+                    { name: 'Barbell Bench Press', sets: 10, reps: 10 },
+                    { name: 'Barbell Bent Over Row', sets: 10, reps: 10 },
+                    { name: 'Cable Standing Up Straight Crossovers', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'GVT Legs',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 10, reps: 10 },
-                    { name: 'Leg Curl', sets: 10, reps: 10 },
-                    { name: 'Standing Calf Raises', sets: 3, reps: 15 }
+                    { name: 'Lever Lying Leg Curl', sets: 10, reps: 10 },
+                    { name: 'Barbell Standing Calf Raise', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'GVT Arms',
                 exercises: [
-                    { name: 'Dips - Triceps Version', sets: 10, reps: 10 },
+                    { name: 'Triceps Dip', sets: 10, reps: 10 },
                     { name: 'Barbell Curl', sets: 10, reps: 10 },
-                    { name: 'Lateral Raise', sets: 3, reps: 15 }
+                    { name: 'Dumbbell Lateral Raise', sets: 3, reps: 15 }
                 ]
             }
         ]
@@ -223,7 +223,7 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Shoulder Health',
                 exercises: [
-                    { name: 'External Rotation', sets: 3, reps: 15 },
+                    { name: 'Cable Standing Shoulder External Rotation', sets: 3, reps: 15 },
                     { name: 'Face Pull', sets: 3, reps: 15 },
                     { name: 'Band Pull Apart', sets: 3, reps: 20 }
                 ]
@@ -245,15 +245,15 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Power Clean', sets: 5, reps: 3 },
                     { name: 'Box Jump', sets: 5, reps: 3 },
-                    { name: 'Front Squat', sets: 4, reps: 6 }
+                    { name: 'Barbell Front Squat', sets: 4, reps: 6 }
                 ]
             },
             {
                 name: 'Power Upper',
                 exercises: [
-                    { name: 'Push Press', sets: 5, reps: 3 },
-                    { name: 'Medicine Ball Chest Throw', sets: 5, reps: 5 },
-                    { name: 'Clapping Pushups', sets: 4, reps: 6 }
+                    { name: 'Dumbbell Push Press', sets: 5, reps: 3 },
+                    { name: 'Medicine Ball Supine Chest Throw', sets: 5, reps: 5 },
+                    { name: 'Clap Push Up', sets: 4, reps: 6 }
                 ]
             }
         ]
@@ -271,46 +271,46 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Chest Day',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 8 },
-                    { name: 'Incline Dumbbell Press', sets: 4, reps: 10 },
-                    { name: 'Dumbbell Flyes', sets: 3, reps: 12 },
-                    { name: 'Cable Crossover', sets: 3, reps: 15 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Fly', sets: 3, reps: 12 },
+                    { name: 'Cable Standing Up Straight Crossovers', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Back Day',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 4, reps: 6 },
-                    { name: 'Pullups', sets: 4, reps: 8 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
-                    { name: 'Lat Pulldown', sets: 3, reps: 12 }
+                    { name: 'Pull-Up', sets: 4, reps: 8 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
+                    { name: 'Cable Bar Lateral Pulldown', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Shoulder Day',
                 exercises: [
-                    { name: 'Military Press', sets: 4, reps: 8 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 12 },
-                    { name: 'Front Dumbbell Raise', sets: 3, reps: 12 },
-                    { name: 'Reverse Flyes', sets: 3, reps: 12 }
+                    { name: 'Lever Military Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Front Raise', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Reverse Fly', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Leg Day',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 8 },
-                    { name: 'Leg Press', sets: 4, reps: 12 },
-                    { name: 'Leg Extensions', sets: 3, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 }
+                    { name: 'Sled 45° Leg Press', sets: 4, reps: 12 },
+                    { name: 'Lever Leg Extension', sets: 3, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Arm Day',
                 exercises: [
                     { name: 'Barbell Curl', sets: 4, reps: 10 },
-                    { name: 'Close-Grip Barbell Bench Press', sets: 4, reps: 10 },
-                    { name: 'Hammer Curls', sets: 3, reps: 12 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 }
+                    { name: 'Barbell Close-Grip Bench Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Hammer Curl', sets: 3, reps: 12 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 }
                 ]
             }
         ]
@@ -328,8 +328,8 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'HIIT Circuit',
                 exercises: [
-                    { name: 'Burpees', sets: 4, reps: 15 },
-                    { name: 'Mountain Climbers', sets: 4, reps: 20 },
+                    { name: 'Burpee', sets: 4, reps: 15 },
+                    { name: 'Mountain Climber', sets: 4, reps: 20 },
                     { name: 'Jump Squat', sets: 4, reps: 15 },
                     { name: 'Kettlebell Swing', sets: 4, reps: 20 }
                 ]
@@ -339,7 +339,7 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Plank', sets: 3, reps: 60 },
                     { name: 'Bicycling', sets: 1, reps: 1 }, // Need to handle as duration usually
-                    { name: 'Crunches', sets: 3, reps: 20 },
+                    { name: 'Crunch Floor', sets: 3, reps: 20 },
                     { name: 'Air Bike', sets: 3, reps: 20 }
                 ]
             }
@@ -358,38 +358,38 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Upper Power',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 6 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 6 },
-                    { name: 'Military Press', sets: 3, reps: 8 },
-                    { name: 'Pullups', sets: 3, reps: 8 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 6 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 6 },
+                    { name: 'Lever Military Press', sets: 3, reps: 8 },
+                    { name: 'Pull-Up', sets: 3, reps: 8 }
                 ]
             },
             {
                 name: 'Lower Power',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 6 },
-                    { name: 'Romanian Deadlift', sets: 4, reps: 8 },
-                    { name: 'Leg Press', sets: 3, reps: 10 },
-                    { name: 'Standing Calf Raises', sets: 4, reps: 15 }
+                    { name: 'Barbell Romanian Deadlift', sets: 4, reps: 8 },
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 10 },
+                    { name: 'Barbell Standing Calf Raise', sets: 4, reps: 15 }
                 ]
             },
             {
                 name: 'Upper Hypertrophy',
                 exercises: [
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 10 },
-                    { name: 'Side Lateral Raise', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 10 },
+                    { name: 'Dumbbell Lateral Raise', sets: 3, reps: 15 },
                     { name: 'Barbell Curl', sets: 3, reps: 12 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 }
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Lower Hypertrophy',
                 exercises: [
-                    { name: 'Front Squat', sets: 3, reps: 10 },
-                    { name: 'Lunges', sets: 3, reps: 12 },
-                    { name: 'Leg Extensions', sets: 3, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 }
+                    { name: 'Barbell Front Squat', sets: 3, reps: 10 },
+                    { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
+                    { name: 'Lever Leg Extension', sets: 3, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 }
                 ]
             }
         ]
@@ -408,24 +408,24 @@ export const PREDEFINED_BUNDLES = [
                 name: 'KB Full Body Flow',
                 exercises: [
                     { name: 'Kettlebell Swing', sets: 4, reps: 20 },
-                    { name: 'Goblet Squat', sets: 4, reps: 15 },
-                    { name: 'Alternating Kettlebell Row', sets: 4, reps: 12 },
-                    { name: 'Alternating Kettlebell Press', sets: 3, reps: 10 }
+                    { name: 'Dumbbell Goblet Squat', sets: 4, reps: 15 },
+                    { name: 'Kettlebell Alternating Row', sets: 4, reps: 12 },
+                    { name: 'Kettlebell Alternating Press', sets: 3, reps: 10 }
                 ]
             },
             {
                 name: 'KB Lower Blast',
                 exercises: [
                     { name: 'Kettlebell Swing', sets: 5, reps: 20 },
-                    { name: 'Dumbbell Walking Lunge', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Lunge', sets: 4, reps: 12 },
                     { name: 'Kettlebell One-Legged Deadlift', sets: 4, reps: 12 }
                 ]
             },
             {
                 name: 'KB Upper Power',
                 exercises: [
-                    { name: 'Alternating Kettlebell Press', sets: 4, reps: 8 },
-                    { name: 'Alternating Floor Press', sets: 4, reps: 10 },
+                    { name: 'Kettlebell Alternating Press', sets: 4, reps: 8 },
+                    { name: 'Kettlebell One Arm Floor Press', sets: 4, reps: 10 },
                     { name: 'Kettlebell Arnold Press', sets: 3, reps: 12 }
                 ]
             }
@@ -445,7 +445,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Glute Isolation',
                 exercises: [
                     { name: 'Barbell Hip Thrust', sets: 4, reps: 12 },
-                    { name: 'Cable Pull Through', sets: 3, reps: 15 },
+                    { name: 'Cable Pull Through (with Rope)', sets: 3, reps: 15 },
                     { name: 'Barbell Glute Bridge', sets: 3, reps: 20 },
                     { name: 'Glute Kickback', sets: 3, reps: 20 }
                 ]
@@ -454,8 +454,8 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Heavy Glutes',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 8 },
-                    { name: 'Barbell Split Squat', sets: 3, reps: 10 },
-                    { name: 'Romanian Deadlift', sets: 4, reps: 10 },
+                    { name: 'Barbell Split Squat V. 2', sets: 3, reps: 10 },
+                    { name: 'Barbell Romanian Deadlift', sets: 4, reps: 10 },
                     { name: 'Dumbbell Lunge', sets: 3, reps: 20 }
                 ]
             },
@@ -464,7 +464,7 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Band Hip Adductions', sets: 3, reps: 20 },
                     { name: 'Clam', sets: 3, reps: 20 },
-                    { name: 'Glute Bridge', sets: 3, reps: 20 }
+                    { name: 'Barbell Glute Bridge', sets: 3, reps: 20 }
                 ]
             }
         ]
@@ -483,8 +483,8 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Six Pack Attack',
                 exercises: [
                     { name: 'Hanging Leg Raise', sets: 3, reps: 12 },
-                    { name: 'Cable Crunch', sets: 3, reps: 15 },
-                    { name: 'Pallof Press', sets: 3, reps: 12 },
+                    { name: 'Cable Kneeling Crunch', sets: 3, reps: 15 },
+                    { name: 'Band Horizontal Pallof Press', sets: 3, reps: 12 },
                     { name: 'Plank', sets: 3, reps: 60 }
                 ]
             },
@@ -499,9 +499,9 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'No Equipment Abs',
                 exercises: [
-                    { name: 'Crunch', sets: 4, reps: 25 },
-                    { name: 'Leg Raise', sets: 4, reps: 15 },
-                    { name: 'Mountain Climbers', sets: 4, reps: 30 },
+                    { name: 'Crunch Floor', sets: 4, reps: 25 },
+                    { name: 'Hanging Leg Raise', sets: 4, reps: 15 },
+                    { name: 'Mountain Climber', sets: 4, reps: 30 },
                     { name: 'Jackknife Sit-Up', sets: 3, reps: 15 }
                 ]
             }
@@ -529,16 +529,16 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Heavy Objects',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 5, reps: 3 },
-                    { name: 'Zercher Squat', sets: 4, reps: 6 },
-                    { name: 'Clean', sets: 3, reps: 5 }
+                    { name: 'Barbell Zercher Squat', sets: 4, reps: 6 },
+                    { name: 'Dumbbell Clean', sets: 3, reps: 5 }
                 ]
             },
             {
                 name: 'Overhead Power',
                 exercises: [
-                    { name: 'Push Press', sets: 4, reps: 5 },
-                    { name: 'Military Press', sets: 4, reps: 8 },
-                    { name: 'Standing Dumbbell Press', sets: 3, reps: 10 }
+                    { name: 'Dumbbell Push Press', sets: 4, reps: 5 },
+                    { name: 'Lever Military Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Standing Overhead Press', sets: 3, reps: 10 }
                 ]
             }
         ]
@@ -567,7 +567,7 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Rowing, Stationary', sets: 4, reps: 0 },
                     { name: 'Wall Ball', sets: 4, reps: 20 },
-                    { name: 'Pushups', sets: 4, reps: 20 },
+                    { name: 'Push-Up', sets: 4, reps: 20 },
                     { name: 'Walking Lunge', sets: 4, reps: 20 }
                 ]
             },
@@ -575,7 +575,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Tabata Torch',
                 exercises: [
                     { name: 'Jump Squat', sets: 8, reps: 20 },
-                    { name: 'Mountain Climbers', sets: 8, reps: 20 },
+                    { name: 'Mountain Climber', sets: 8, reps: 20 },
                     { name: 'High Knees', sets: 8, reps: 20 },
                     { name: 'Burpee', sets: 8, reps: 10 }
                 ]
@@ -595,28 +595,28 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Machine Full Body',
                 exercises: [
-                    { name: 'Leg Press', sets: 3, reps: 12 },
-                    { name: 'Machine Chest Press', sets: 3, reps: 12 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
-                    { name: 'Machine Shoulder Press', sets: 3, reps: 12 }
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 12 },
+                    { name: 'Lever Chest Press (#0577)', sets: 3, reps: 12 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
+                    { name: 'Lever Shoulder Press', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Machine Upper',
                 exercises: [
-                    { name: 'Machine Chest Press', sets: 3, reps: 12 },
-                    { name: 'Lat Pulldown', sets: 3, reps: 12 },
-                    { name: 'Machine Fly', sets: 3, reps: 15 },
-                    { name: 'Preacher Curl', sets: 3, reps: 12 }
+                    { name: 'Lever Chest Press (#0577)', sets: 3, reps: 12 },
+                    { name: 'Cable Bar Lateral Pulldown', sets: 3, reps: 12 },
+                    { name: 'Lever Seated Fly', sets: 3, reps: 15 },
+                    { name: 'Barbell Preacher Curl', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Machine Lower',
                 exercises: [
-                    { name: 'Leg Press', sets: 3, reps: 12 },
-                    { name: 'Leg Extensions', sets: 3, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 },
-                    { name: 'Seated Calf Raise', sets: 3, reps: 15 }
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 12 },
+                    { name: 'Lever Leg Extension', sets: 3, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Seated Calf Raise', sets: 3, reps: 15 }
                 ]
             }
         ]
@@ -634,19 +634,19 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Push A (Strength Focus)',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 5, reps: 5 },
-                    { name: 'Military Press', sets: 4, reps: 6 },
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Dips - Chest Version', sets: 3, reps: 12 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 }
+                    { name: 'Barbell Bench Press', sets: 5, reps: 5 },
+                    { name: 'Lever Military Press', sets: 4, reps: 6 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Chest Dip', sets: 3, reps: 12 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Pull A (Strength Focus)',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 5, reps: 5 },
-                    { name: 'Pullups', sets: 4, reps: 6 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 8 },
+                    { name: 'Pull-Up', sets: 4, reps: 6 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 8 },
                     { name: 'Barbell Curl', sets: 3, reps: 10 },
                     { name: 'Face Pull', sets: 3, reps: 15 }
                 ]
@@ -655,39 +655,39 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Legs A (Squat Focus)',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 5, reps: 5 },
-                    { name: 'Romanian Deadlift', sets: 4, reps: 8 },
-                    { name: 'Leg Press', sets: 3, reps: 12 },
-                    { name: 'Standing Calf Raises', sets: 4, reps: 15 }
+                    { name: 'Barbell Romanian Deadlift', sets: 4, reps: 8 },
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 12 },
+                    { name: 'Barbell Standing Calf Raise', sets: 4, reps: 15 }
                 ]
             },
             {
                 name: 'Push B (Hypertrophy Focus)',
                 exercises: [
-                    { name: 'Incline Barbell Bench Press', sets: 4, reps: 10 },
-                    { name: 'Seated Dumbbell Press', sets: 3, reps: 12 },
-                    { name: 'Dumbbell Flyes', sets: 3, reps: 15 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 15 },
-                    { name: 'Skullcrushers', sets: 3, reps: 12 }
+                    { name: 'Barbell Incline Bench Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Seated Shoulder Press', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Fly', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 15 },
+                    { name: 'Barbell Lying Triceps Extension Skull Crusher', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Pull B (Hypertrophy Focus)',
                 exercises: [
-                    { name: 'Barbell Row', sets: 4, reps: 10 },
-                    { name: 'Lat Pulldown', sets: 3, reps: 12 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
-                    { name: 'Preacher Curl', sets: 3, reps: 12 },
-                    { name: 'Hammer Curls', sets: 3, reps: 12 }
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 10 },
+                    { name: 'Cable Bar Lateral Pulldown', sets: 3, reps: 12 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
+                    { name: 'Barbell Preacher Curl', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Hammer Curl', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Legs B (Hinge/Machine Focus)',
                 exercises: [
-                    { name: 'Front Squat', sets: 4, reps: 10 },
-                    { name: 'Leg Press', sets: 3, reps: 15 },
-                    { name: 'Leg Extensions', sets: 3, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 },
-                    { name: 'Seated Calf Raise', sets: 3, reps: 20 }
+                    { name: 'Barbell Front Squat', sets: 4, reps: 10 },
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 15 },
+                    { name: 'Lever Leg Extension', sets: 3, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Seated Calf Raise', sets: 3, reps: 20 }
                 ]
             }
         ]
@@ -705,40 +705,40 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Chest & Triceps',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 8 },
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Cable Crossover', sets: 3, reps: 15 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 },
-                    { name: 'Dips - Triceps Version', sets: 3, reps: 12 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Cable Standing Up Straight Crossovers', sets: 3, reps: 15 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 },
+                    { name: 'Triceps Dip', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Back & Biceps',
                 exercises: [
-                    { name: 'Pullups', sets: 4, reps: 8 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 10 },
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
+                    { name: 'Pull-Up', sets: 4, reps: 8 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 10 },
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
                     { name: 'Barbell Curl', sets: 3, reps: 10 },
-                    { name: 'Incline Dumbbell Curl', sets: 3, reps: 12 }
+                    { name: 'Dumbbell Incline Curl', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Shoulders & Abs',
                 exercises: [
-                    { name: 'Seated Dumbbell Press', sets: 4, reps: 10 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 15 },
+                    { name: 'Dumbbell Seated Shoulder Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 15 },
                     { name: 'Face Pull', sets: 3, reps: 15 },
                     { name: 'Hanging Leg Raise', sets: 3, reps: 15 },
-                    { name: 'Cable Crunch', sets: 3, reps: 15 }
+                    { name: 'Cable Kneeling Crunch', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Legs',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 8 },
-                    { name: 'Romanian Deadlift', sets: 4, reps: 10 },
+                    { name: 'Barbell Romanian Deadlift', sets: 4, reps: 10 },
                     { name: 'Walking Lunge', sets: 3, reps: 12 },
-                    { name: 'Standing Calf Raises', sets: 4, reps: 15 }
+                    { name: 'Barbell Standing Calf Raise', sets: 4, reps: 15 }
                 ]
             }
         ]
@@ -756,30 +756,30 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Chest & Back',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 8 },
-                    { name: 'Pullups', sets: 4, reps: 10 },
-                    { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
-                    { name: 'Bent Over Barbell Row', sets: 3, reps: 10 },
-                    { name: 'Dumbbell Flyes', sets: 3, reps: 15 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 8 },
+                    { name: 'Pull-Up', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 3, reps: 10 },
+                    { name: 'Barbell Bent Over Row', sets: 3, reps: 10 },
+                    { name: 'Dumbbell Fly', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Shoulders & Arms',
                 exercises: [
-                    { name: 'Military Press', sets: 4, reps: 8 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 12 },
+                    { name: 'Lever Military Press', sets: 4, reps: 8 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 12 },
                     { name: 'Barbell Curl', sets: 3, reps: 10 },
-                    { name: 'Skullcrushers', sets: 3, reps: 10 },
-                    { name: 'Wrist Curl', sets: 3, reps: 15 }
+                    { name: 'Barbell Lying Triceps Extension Skull Crusher', sets: 3, reps: 10 },
+                    { name: 'Barbell Palms Up Wrist Curl Over A Bench', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Legs',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 5, reps: 8 },
-                    { name: 'Leg Press', sets: 4, reps: 10 },
-                    { name: 'Stiff-Legged Barbell Deadlift', sets: 4, reps: 10 },
-                    { name: 'Seated Calf Raise', sets: 4, reps: 15 }
+                    { name: 'Sled 45° Leg Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Stiff Leg Deadlift', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Seated Calf Raise', sets: 4, reps: 15 }
                 ]
             }
         ]
@@ -797,10 +797,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Upper Power',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 5 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 5 },
-                    { name: 'Overhead Press', sets: 3, reps: 8 },
-                    { name: 'Skullcrushers', sets: 3, reps: 8 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 5 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 5 },
+                    { name: 'Barbell Seated Overhead Press', sets: 3, reps: 8 },
+                    { name: 'Barbell Lying Triceps Extension Skull Crusher', sets: 3, reps: 8 }
                 ]
             },
             {
@@ -808,27 +808,27 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 4, reps: 5 },
                     { name: 'Barbell Deadlift', sets: 4, reps: 5 },
-                    { name: 'Leg Press', sets: 4, reps: 10 },
-                    { name: 'Standing Calf Raises', sets: 4, reps: 10 }
+                    { name: 'Sled 45° Leg Press', sets: 4, reps: 10 },
+                    { name: 'Barbell Standing Calf Raise', sets: 4, reps: 10 }
                 ]
             },
             {
                 name: 'Upper Hypertrophy',
                 exercises: [
-                    { name: 'Incline Barbell Bench Press', sets: 4, reps: 10 },
-                    { name: 'Cable Flyes', sets: 4, reps: 12 },
-                    { name: 'Seated Cable Rows', sets: 4, reps: 12 },
-                    { name: 'Dumbbell Bicep Curl', sets: 4, reps: 12 },
-                    { name: 'Triceps Pushdown', sets: 4, reps: 12 }
+                    { name: 'Barbell Incline Bench Press', sets: 4, reps: 10 },
+                    { name: 'Cable Standing Fly', sets: 4, reps: 12 },
+                    { name: 'Cable Seated Row', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Alternate Biceps Curl', sets: 4, reps: 12 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 4, reps: 12 }
                 ]
             },
             {
                 name: 'Lower Hypertrophy',
                 exercises: [
-                    { name: 'Front Squat', sets: 4, reps: 10 },
+                    { name: 'Barbell Front Squat', sets: 4, reps: 10 },
                     { name: 'Barbell Lunge', sets: 4, reps: 12 },
-                    { name: 'Leg Extensions', sets: 4, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 4, reps: 15 }
+                    { name: 'Lever Leg Extension', sets: 4, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 4, reps: 15 }
                 ]
             }
         ]
@@ -847,17 +847,17 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Day A (Push/Quad)',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 3, reps: 6 },
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 3, reps: 6 },
-                    { name: 'Military Press', sets: 3, reps: 8 },
-                    { name: 'Dips - Chest Version', sets: 2, reps: 12 }
+                    { name: 'Barbell Bench Press', sets: 3, reps: 6 },
+                    { name: 'Lever Military Press', sets: 3, reps: 8 },
+                    { name: 'Chest Dip', sets: 2, reps: 12 }
                 ]
             },
             {
                 name: 'Day B (Pull/Hinge)',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 2, reps: 5 },
-                    { name: 'Pullups', sets: 3, reps: 8 },
-                    { name: 'Bent Over Barbell Row', sets: 3, reps: 10 },
+                    { name: 'Pull-Up', sets: 3, reps: 8 },
+                    { name: 'Barbell Bent Over Row', sets: 3, reps: 10 },
                     { name: 'Barbell Curl', sets: 2, reps: 12 }
                 ]
             }
@@ -876,21 +876,21 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Full Body Machines A',
                 exercises: [
-                    { name: 'Machine Chest Press', sets: 3, reps: 12 },
-                    { name: 'Lat Pulldown', sets: 3, reps: 12 },
-                    { name: 'Leg Press', sets: 3, reps: 12 },
-                    { name: 'Machine Shoulder Press', sets: 3, reps: 12 },
-                    { name: 'Machine Bicep Curl', sets: 3, reps: 15 }
+                    { name: 'Lever Chest Press (#0577)', sets: 3, reps: 12 },
+                    { name: 'Cable Bar Lateral Pulldown', sets: 3, reps: 12 },
+                    { name: 'Sled 45° Leg Press', sets: 3, reps: 12 },
+                    { name: 'Lever Shoulder Press', sets: 3, reps: 12 },
+                    { name: 'Lever Bicep Curl', sets: 3, reps: 15 }
                 ]
             },
             {
                 name: 'Full Body Machines B',
                 exercises: [
-                    { name: 'Seated Cable Rows', sets: 3, reps: 12 },
-                    { name: 'Leg Extensions', sets: 3, reps: 15 },
-                    { name: 'Seated Leg Curl', sets: 3, reps: 15 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 15 },
-                    { name: 'Crunches', sets: 3, reps: 20 }
+                    { name: 'Cable Seated Row', sets: 3, reps: 12 },
+                    { name: 'Lever Leg Extension', sets: 3, reps: 15 },
+                    { name: 'Lever Seated Leg Curl', sets: 3, reps: 15 },
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 15 },
+                    { name: 'Crunch Floor', sets: 3, reps: 20 }
                 ]
             }
         ]
@@ -909,9 +909,9 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Upper A',
                 exercises: [
                     { name: 'Dumbbell Bench Press', sets: 4, reps: 10 },
-                    { name: 'One Arm Dumbbell Row', sets: 4, reps: 12 },
-                    { name: 'Seated Dumbbell Press', sets: 3, reps: 12 },
-                    { name: 'Dumbbell Bicep Curl', sets: 3, reps: 12 }
+                    { name: 'Dumbbell One Arm Bent-Over Row', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Seated Shoulder Press', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Alternate Biceps Curl', sets: 3, reps: 12 }
                 ]
             },
             {
@@ -919,24 +919,24 @@ export const PREDEFINED_BUNDLES = [
                 exercises: [
                     { name: 'Dumbbell Goblet Squat', sets: 4, reps: 12 },
                     { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
-                    { name: 'Straight-Leg Dumbbell Deadlift', sets: 3, reps: 12 },
-                    { name: 'Standing Dumbbell Calf Raise', sets: 4, reps: 15 }
+                    { name: 'Dumbbell Straight Leg Deadlift', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Standing Calf Raise', sets: 4, reps: 15 }
                 ]
             },
             {
                 name: 'Upper B',
                 exercises: [
-                    { name: 'Incline Dumbbell Press', sets: 4, reps: 10 },
-                    { name: 'Dumbbell Flyes', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 4, reps: 10 },
+                    { name: 'Dumbbell Fly', sets: 3, reps: 12 },
                     { name: 'Dumbbell Shrug', sets: 3, reps: 15 },
-                    { name: 'Skullcrushers', sets: 3, reps: 12 }
+                    { name: 'Barbell Lying Triceps Extension Skull Crusher', sets: 3, reps: 12 }
                 ]
             },
             {
                 name: 'Lower B',
                 exercises: [
-                    { name: 'Dumbbell Step Up', sets: 3, reps: 12 },
-                    { name: 'Glute Bridge', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Step-Up', sets: 3, reps: 12 },
+                    { name: 'Barbell Glute Bridge', sets: 3, reps: 15 },
                     { name: 'Dumbbell Clean', sets: 3, reps: 10 }
                 ]
             }
@@ -956,18 +956,18 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Push Intensity',
                 exercises: [
                     { name: 'Dumbbell Bench Press', sets: 4, reps: 10 },
-                    { name: 'Pushups', sets: 4, reps: 20 },
-                    { name: 'Seated Dumbbell Press', sets: 4, reps: 12 },
-                    { name: 'Side Lateral Raise', sets: 4, reps: 15 }
+                    { name: 'Push-Up', sets: 4, reps: 20 },
+                    { name: 'Dumbbell Seated Shoulder Press', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Lateral Raise', sets: 4, reps: 15 }
                 ]
             },
             {
                 name: 'Pull Intensity',
                 exercises: [
-                    { name: 'Pullups', sets: 4, reps: 10 },
-                    { name: 'One Arm Dumbbell Row', sets: 4, reps: 12 },
+                    { name: 'Pull-Up', sets: 4, reps: 10 },
+                    { name: 'Dumbbell One Arm Bent-Over Row', sets: 4, reps: 12 },
                     { name: 'Dumbbell Pullover', sets: 3, reps: 15 },
-                    { name: 'Dumbbell Bicep Curl', sets: 4, reps: 12 }
+                    { name: 'Dumbbell Alternate Biceps Curl', sets: 4, reps: 12 }
                 ]
             },
             {
@@ -993,7 +993,7 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Basics A',
                 exercises: [
-                    { name: 'Pushups', sets: 3, reps: 10 },
+                    { name: 'Push-Up', sets: 3, reps: 10 },
                     { name: 'Inverted Row', sets: 3, reps: 10 },
                     { name: 'Bodyweight Squat', sets: 3, reps: 15 },
                     { name: 'Plank', sets: 3, reps: 30 }
@@ -1002,10 +1002,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Basics B',
                 exercises: [
-                    { name: 'Bench Dips', sets: 3, reps: 12 },
+                    { name: 'Bench Dip On Floor', sets: 3, reps: 12 },
                     { name: 'Chin-Up', sets: 3, reps: 0 },
-                    { name: 'Lunges', sets: 3, reps: 12 },
-                    { name: 'Leg Raise', sets: 3, reps: 10 }
+                    { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
+                    { name: 'Hanging Leg Raise', sets: 3, reps: 10 }
                 ]
             }
         ]
@@ -1023,9 +1023,9 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Ring Upper Body',
                 exercises: [
-                    { name: 'Dips - Chest Version', sets: 4, reps: 8 },
-                    { name: 'Pullups', sets: 4, reps: 8 },
-                    { name: 'Pushups', sets: 4, reps: 12 },
+                    { name: 'Chest Dip', sets: 4, reps: 8 },
+                    { name: 'Pull-Up', sets: 4, reps: 8 },
+                    { name: 'Push-Up', sets: 4, reps: 12 },
                     { name: 'Inverted Row', sets: 4, reps: 10 }
                 ]
             },
@@ -1033,7 +1033,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Ring Core',
                 exercises: [
                     { name: 'Hanging Leg Raise', sets: 3, reps: 10 },
-                    { name: 'L-Sit', sets: 3, reps: 20 },
+                    { name: 'L-Sit On Floor', sets: 3, reps: 20 },
                     { name: 'Plank', sets: 3, reps: 60 }
                 ]
             }
@@ -1052,17 +1052,17 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Lever Day',
                 exercises: [
-                    { name: 'Pullups', sets: 5, reps: 10 },
+                    { name: 'Pull-Up', sets: 5, reps: 10 },
                     { name: 'Hanging Leg Raise', sets: 4, reps: 10 },
-                    { name: 'Cable Pullover', sets: 3, reps: 12 },
+                    { name: 'Cable Lying Extension Pullover (with Rope Attachment)', sets: 3, reps: 12 },
                     { name: 'Dragon Flag', sets: 3, reps: 5 }
                 ]
             },
             {
                 name: 'Push Power',
                 exercises: [
-                    { name: 'Dips - Chest Version', sets: 5, reps: 15 },
-                    { name: 'Clapping Pushups', sets: 4, reps: 10 },
+                    { name: 'Chest Dip', sets: 5, reps: 15 },
+                    { name: 'Clap Push Up', sets: 4, reps: 10 },
                     { name: 'Handstand Push-Up', sets: 3, reps: 5 }
                 ]
             }
@@ -1101,7 +1101,7 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Deep Squat Prep',
                 exercises: [
-                    { name: 'Goblet Squat', sets: 3, reps: 30 },
+                    { name: 'Dumbbell Goblet Squat', sets: 3, reps: 30 },
                     { name: 'Groin and Back Stretch', sets: 3, reps: 60 },
                     { name: 'Ankle Dorsiflexion', sets: 3, reps: 15 }
                 ]
@@ -1122,7 +1122,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Jump & Throw',
                 exercises: [
                     { name: 'Box Jump', sets: 5, reps: 5 },
-                    { name: 'Medicine Ball Chest Throw', sets: 5, reps: 5 },
+                    { name: 'Medicine Ball Supine Chest Throw', sets: 5, reps: 5 },
                     { name: 'Kettlebell Swing', sets: 4, reps: 15 }
                 ]
             }
@@ -1150,10 +1150,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Contrast Upper',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 4, reps: 5 },
-                    { name: 'Clapping Pushups', sets: 4, reps: 5 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 6 },
-                    { name: 'Medicine Ball Slam', sets: 4, reps: 8 }
+                    { name: 'Barbell Bench Press', sets: 4, reps: 5 },
+                    { name: 'Clap Push Up', sets: 4, reps: 5 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 6 },
+                    { name: 'Medicine Ball Overhead Slam', sets: 4, reps: 8 }
                 ]
             }
         ]
@@ -1171,10 +1171,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Leg Stability',
                 exercises: [
-                    { name: 'Lunges', sets: 3, reps: 15 },
-                    { name: 'Step Ups', sets: 3, reps: 12 },
+                    { name: 'Dumbbell Lunge', sets: 3, reps: 15 },
+                    { name: 'Dumbbell Step-Up', sets: 3, reps: 12 },
                     { name: 'Plank', sets: 3, reps: 45 },
-                    { name: 'Standing Calf Raises', sets: 3, reps: 20 }
+                    { name: 'Barbell Standing Calf Raise', sets: 3, reps: 20 }
                 ]
             }
         ]
@@ -1192,8 +1192,8 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Full Body Burn',
                 exercises: [
-                    { name: 'Burpees', sets: 4, reps: 15 },
-                    { name: 'Mountain Climbers', sets: 4, reps: 30 },
+                    { name: 'Burpee', sets: 4, reps: 15 },
+                    { name: 'Mountain Climber', sets: 4, reps: 30 },
                     { name: 'Jumping Jacks', sets: 4, reps: 50 },
                     { name: 'Kettlebell Swing', sets: 4, reps: 20 }
                 ]
@@ -1214,8 +1214,8 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Daily Movements',
                 exercises: [
                     { name: 'Bodyweight Squat', sets: 3, reps: 15 },
-                    { name: 'Pushups', sets: 3, reps: 10 },
-                    { name: 'Lunges', sets: 3, reps: 12 },
+                    { name: 'Push-Up', sets: 3, reps: 10 },
+                    { name: 'Dumbbell Lunge', sets: 3, reps: 12 },
                     { name: 'Plank', sets: 3, reps: 30 }
                 ]
             }
@@ -1235,7 +1235,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Ruck & Lift',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 4, reps: 8 },
-                    { name: 'Pullups', sets: 4, reps: 8 },
+                    { name: 'Pull-Up', sets: 4, reps: 8 },
                     { name: 'Farmers Walk', sets: 4, reps: 30 },
                     { name: 'Burpee', sets: 4, reps: 15 }
                 ]
@@ -1255,10 +1255,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Mat Pilates Inspired',
                 exercises: [
-                    { name: 'Glute Bridge', sets: 3, reps: 15 },
+                    { name: 'Barbell Glute Bridge', sets: 3, reps: 15 },
                     { name: 'Bird Dog', sets: 3, reps: 12 },
                     { name: 'Plank', sets: 3, reps: 30 },
-                    { name: 'Crunch', sets: 3, reps: 15 }
+                    { name: 'Crunch Floor', sets: 3, reps: 15 }
                 ]
             }
         ]
@@ -1276,10 +1276,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Upper Pump',
                 exercises: [
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 3, reps: 10 },
+                    { name: 'Barbell Bench Press', sets: 3, reps: 10 },
                     { name: 'Barbell Curl', sets: 3, reps: 12 },
-                    { name: 'Triceps Pushdown', sets: 3, reps: 12 },
-                    { name: 'Crunches', sets: 3, reps: 20 }
+                    { name: 'Cable Triceps Pushdown (v-Bar)', sets: 3, reps: 12 },
+                    { name: 'Crunch Floor', sets: 3, reps: 20 }
                 ]
             }
         ]
@@ -1297,10 +1297,10 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Weak Point Training',
                 exercises: [
-                    { name: 'Incline Dumbbell Press', sets: 4, reps: 12 },
-                    { name: 'Side Lateral Raise', sets: 5, reps: 15 },
-                    { name: 'Rear Delt Fly', sets: 4, reps: 15 },
-                    { name: 'Seated Calf Raise', sets: 5, reps: 15 }
+                    { name: 'Dumbbell Incline Bench Press', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Lateral Raise', sets: 5, reps: 15 },
+                    { name: 'Dumbbell Rear Fly', sets: 4, reps: 15 },
+                    { name: 'Dumbbell Seated Calf Raise', sets: 5, reps: 15 }
                 ]
             }
         ]
@@ -1319,10 +1319,10 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Full Body Power',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 3, reps: 5 },
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 3, reps: 5 },
+                    { name: 'Barbell Bench Press', sets: 3, reps: 5 },
                     { name: 'Barbell Deadlift', sets: 1, reps: 5 },
-                    { name: 'Pullups', sets: 3, reps: 8 },
-                    { name: 'Dips - Chest Version', sets: 2, reps: 10 }
+                    { name: 'Pull-Up', sets: 3, reps: 8 },
+                    { name: 'Chest Dip', sets: 2, reps: 10 }
                 ]
             }
         ]
@@ -1341,17 +1341,17 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Squat & Push',
                 exercises: [
                     { name: 'Barbell Full Squat', sets: 5, reps: 3 },
-                    { name: 'Barbell Bench Press - Medium Grip', sets: 5, reps: 3 },
-                    { name: 'Leg Press', sets: 4, reps: 12 },
-                    { name: 'Incline Dumbbell Press', sets: 4, reps: 10 }
+                    { name: 'Barbell Bench Press', sets: 5, reps: 3 },
+                    { name: 'Sled 45° Leg Press', sets: 4, reps: 12 },
+                    { name: 'Dumbbell Incline Bench Press', sets: 4, reps: 10 }
                 ]
             },
             {
                 name: 'Deadlift & Pull',
                 exercises: [
                     { name: 'Barbell Deadlift', sets: 5, reps: 2 },
-                    { name: 'Bent Over Barbell Row', sets: 4, reps: 8 },
-                    { name: 'Pullups', sets: 4, reps: 8 },
+                    { name: 'Barbell Bent Over Row', sets: 4, reps: 8 },
+                    { name: 'Pull-Up', sets: 4, reps: 8 },
                     { name: 'Barbell Curl', sets: 4, reps: 10 }
                 ]
             }
@@ -1370,17 +1370,17 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Anti-Rotation Focus',
                 exercises: [
-                    { name: 'Pallof Press', sets: 4, reps: 12 },
+                    { name: 'Band Horizontal Pallof Press', sets: 4, reps: 12 },
                     { name: 'Plank', sets: 4, reps: 60 },
                     { name: 'Side Plank', sets: 3, reps: 45 },
-                    { name: 'Renegade Row', sets: 3, reps: 10 }
+                    { name: 'Kettlebell Alternating Renegade Row', sets: 3, reps: 10 }
                 ]
             },
             {
                 name: 'Static Strength',
                 exercises: [
-                    { name: 'L-Sit', sets: 4, reps: 20 },
-                    { name: 'Ab Wheel Rollout', sets: 3, reps: 10 },
+                    { name: 'L-Sit On Floor', sets: 4, reps: 20 },
+                    { name: 'Wheel Rollerout', sets: 3, reps: 10 },
                     { name: 'Hollow Body Hold', sets: 4, reps: 30 }
                 ]
             }
@@ -1420,8 +1420,8 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Heavy Abs',
                 exercises: [
-                    { name: 'Cable Crunch', sets: 5, reps: 10 },
-                    { name: 'Weighted Sit-Up', sets: 4, reps: 12 },
+                    { name: 'Cable Kneeling Crunch', sets: 5, reps: 10 },
+                    { name: 'Weighted Decline Sit-Up', sets: 4, reps: 12 },
                     { name: 'Landmine Rotation', sets: 4, reps: 10 },
                     { name: 'Dumbbell Side Bend', sets: 3, reps: 15 }
                 ]
@@ -1462,8 +1462,8 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Sweat & Shred',
                 exercises: [
-                    { name: 'Mountain Climbers', sets: 4, reps: 40 },
-                    { name: 'Bicycle Crunch', sets: 4, reps: 30 },
+                    { name: 'Mountain Climber', sets: 4, reps: 40 },
+                    { name: 'Band Bicycle Crunch', sets: 4, reps: 30 },
                     { name: 'Burpee', sets: 4, reps: 15 },
                     { name: 'Jump Rope', sets: 4, reps: 60 }
                 ]

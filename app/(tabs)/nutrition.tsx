@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     subtitle: { fontSize: 13, fontWeight: '500', marginTop: 2 },
     shareBtn: { padding: 10, borderRadius: 14 },
 
-    listContent: { paddingHorizontal: 16 },
+    listContent: { paddingHorizontal: 16, paddingBottom: 140 },
 
     // Macro dashboard
     macroCard: {

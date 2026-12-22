@@ -13,8 +13,9 @@ interface CreateExerciseModalProps {
     onCreated: (exercise: any) => void;
 }
 
-const MUSCLE_GROUPS = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio/Full Body", "Mobility/Rehab"];
-const EXERCISE_TYPES = ["Gym", "Calisthenics", "Home", "Yoga", "Cardio", "Mobility", "General"];
+const MUSCLE_GROUPS = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio/Full Body"];
+// Equipment groups - must match the filter chips in ExerciseSelector.
+const EXERCISE_TYPES = ["Bodyweight", "Dumbbell", "Barbell", "Machine", "Cable", "Kettlebell", "Band", "Other"];
 
 export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerciseModalProps) => {
     const { colors } = useTheme();

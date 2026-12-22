@@ -23,8 +23,9 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { CreateExerciseModal } from './CreateExerciseModal';
 import { ExerciseDetailsModal } from './ExerciseDetailsModal';
 
-const CATEGORIES = ["All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio/Full Body", "Mobility/Rehab"];
-const TYPES = ["All", "Gym", "Calisthenics", "Home", "Yoga", "Cardio", "Mobility", "General"];
+const CATEGORIES = ["All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio/Full Body"];
+// Equipment groups (the exercise `type` field). "Other" covers balls, rollers, ropes, etc.
+const TYPES = ["All", "Bodyweight", "Dumbbell", "Barbell", "Machine", "Cable", "Kettlebell", "Band", "Other"];
 
 interface ExerciseSelectorProps {
     onClose: () => void;
@@ -188,7 +189,8 @@ export const ExerciseSelector = ({
             const broadSearchable = [
                 searchableText,
                 ex.muscleGroup,
-                ex.type
+                ex.type,
+                ex.target || ''
             ].join(' ').toLowerCase();
 
             let score = 0;

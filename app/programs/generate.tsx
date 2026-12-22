@@ -157,7 +157,7 @@ export default function GenerateWorkoutScreen() {
                         const newExercise = await addExercise({
                             name: ex.name,
                             muscleGroup: ex.muscleGroup,
-                            type: 'Gym',
+                            type: 'Other',
                             instructions: ex.notes ? [ex.notes] : [],
                             images: [],
                         });

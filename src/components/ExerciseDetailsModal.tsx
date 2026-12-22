@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../store/useTheme';
 import { spacing, borderRadius } from '../constants/theme';
+import { EXERCISE_MEDIA_ATTRIBUTION, isGifUrl } from '../data/exerciseMedia';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -90,6 +91,12 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
 
     if (!exercise) return null;
 
+    // Library exercises have [thumbnail, gif]: show the animated GIF here and keep the
+    // thumbnail for lists. Custom exercises just show whatever images they have.
+    const allImages: string[] = exercise.images || [];
+    const gifs = allImages.filter(isGifUrl);
+    const displayImages = gifs.length > 0 ? gifs : allImages;
+
     return (
         <Modal animationType="slide" presentationStyle="pageSheet" visible={visible} onRequestClose={onClose}>
             <View style={[styles.modalContainer, { backgroundColor: colors.background.primary }]}>
@@ -102,16 +109,26 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
                 </View>
 
                 <ScrollView contentContainerStyle={styles.modalScroll}>
-                    <Carousel images={exercise.images} colors={colors} />
+                    <Carousel images={displayImages} colors={colors} />
+                    {gifs.length > 0 && (
+                        <Text style={{ textAlign: 'center', fontSize: 10, marginTop: 4, color: colors.text.tertiary }}>
+                            {EXERCISE_MEDIA_ATTRIBUTION}
+                        </Text>
+                    )}
 
                     <View style={styles.modalContent}>
                         <View style={styles.tagsContainer}>
                             <View style={[styles.modalBadge, { backgroundColor: colors.accent.secondary }]}>
-                                <Text style={[styles.modalBadgeText, { color: colors.text.secondary }]}>{exercise.muscleGroup}</Text>
+                                <Text style={[styles.modalBadgeText, { color: '#FFFFFF' }]}>{exercise.muscleGroup}</Text>
                             </View>
                             <View style={[styles.modalBadge, { backgroundColor: colors.background.elevated }]}>
                                 <Text style={[styles.modalBadgeText, { color: colors.text.secondary }]}>{exercise.type}</Text>
                             </View>
+                            {!!exercise.target && (
+                                <View style={[styles.modalBadge, { backgroundColor: colors.background.elevated }]}>
+                                    <Text style={[styles.modalBadgeText, { color: colors.text.secondary }]}>{exercise.target}</Text>
+                                </View>
+                            )}
                         </View>
 
                         <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Instructions</Text>

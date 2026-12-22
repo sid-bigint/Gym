@@ -1,5 +1,6 @@
 import { getDatabase } from '../db/database';
 import type { Exercise, Routine, RoutineExercise } from '../types';
+import { exerciseMediaUrl } from '../data/exerciseMedia';
 
 interface RoutineAnalytics {
     lastPerformed: string;
@@ -41,9 +42,10 @@ export class RoutineRepository {
                 name: ex.name,
                 muscleGroup: ex.muscle_group,
                 type: ex.type,
+                target: ex.target || undefined,
                 isCustom: !!ex.is_custom,
                 instructions,
-                images,
+                images: images.map(exerciseMediaUrl),
             };
         });
     }
@@ -55,7 +57,7 @@ export class RoutineRepository {
             [
                 params.name,
                 params.muscleGroup,
-                params.type || 'General',
+                params.type || 'Other',
                 1,
                 params.instructions ? JSON.stringify(params.instructions) : null,
                 params.images ? JSON.stringify(params.images) : null,
@@ -66,7 +68,7 @@ export class RoutineRepository {
             id: result.lastInsertRowId,
             name: params.name,
             muscleGroup: params.muscleGroup,
-            type: params.type || 'General',
+            type: params.type || 'Other',
             isCustom: true,
             instructions: params.instructions || [],
             images: params.images || [],
@@ -92,7 +94,7 @@ export class RoutineRepository {
 
         const exerciseRows = routineIds.length > 0
             ? await db.getAllAsync<any>(
-                `SELECT re.*, e.name, e.muscle_group, e.type, e.instructions, e.images
+                `SELECT re.*, e.name, e.muscle_group, e.type, e.target, e.instructions, e.images
                  FROM routine_exercises re
                  JOIN exercises e ON re.exercise_id = e.id
                  WHERE re.routine_id IN (${routineIds.map(() => '?').join(', ')})
@@ -135,9 +137,10 @@ export class RoutineRepository {
                         name: re.name,
                         muscleGroup: re.muscle_group,
                         type: re.type,
+                        target: re.target || undefined,
                         isCustom: false,
                         instructions,
-                        images,
+                        images: images.map(exerciseMediaUrl),
                     },
                 } as RoutineExercise;
             }),
