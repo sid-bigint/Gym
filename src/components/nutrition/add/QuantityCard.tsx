@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../store/useTheme';
+import { fonts } from '../../../constants/theme';
 import * as Haptics from 'expo-haptics';
 
 interface QuantityCardProps {
@@ -28,8 +29,10 @@ export const QuantityCard: React.FC<QuantityCardProps> = ({ food, onAdd, onCance
     const presets = unit === 'g' ? [100, 150, 200, 250] : [1, 2, 3, 4];
     const servingWeight = hasNosOption ? food.servingOptions![0].grams : null;
 
+    const amount = parseFloat(quantity.replace(',', '.')) || 0;
+
     const calculateMacros = () => {
-        const q = parseFloat(quantity) || 0;
+        const q = amount;
         let multiplier = 0;
 
         if (unit === 'g') {
@@ -52,101 +55,106 @@ export const QuantityCard: React.FC<QuantityCardProps> = ({ food, onAdd, onCance
 
     const macros = calculateMacros();
 
+    const unitOptions: { key: 'g' | 'pc'; label: string; start: string }[] = [
+        { key: 'g', label: 'Grams', start: '100' },
+        { key: 'pc', label: 'Nos', start: '1' },
+    ];
+
+    const macroItems = [
+        { label: 'kcal', value: `${macros.calories}`, color: colors.nutrition.calories },
+        { label: 'Protein', value: `${macros.protein}g`, color: colors.nutrition.protein },
+        { label: 'Carbs', value: `${macros.carbs}g`, color: colors.nutrition.carbs },
+        { label: 'Fats', value: `${macros.fats}g`, color: colors.nutrition.fats },
+    ];
+
     return (
         <View style={[styles.container, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
             <View style={styles.header}>
                 <View style={{ flex: 1 }}>
                     <Text style={[styles.foodName, { color: colors.text.primary }]}>{food.name}</Text>
                     <Text style={[styles.baseInfo, { color: colors.text.tertiary }]}>
-                        {food.per100g.calories} kcal <Text style={{ fontSize: 10, opacity: 0.6 }}>/ 100g</Text>
+                        {food.per100g.calories} kcal / 100g
                     </Text>
                 </View>
-                <TouchableOpacity onPress={onCancel} style={styles.closeBtn}>
-                    <Ionicons name="close" size={22} color={colors.text.tertiary} />
+                <TouchableOpacity
+                    onPress={onCancel}
+                    style={[styles.closeBtn, { backgroundColor: colors.background.elevated }]}
+                    accessibilityLabel="Close"
+                >
+                    <Ionicons name="close" size={20} color={colors.text.secondary} />
                 </TouchableOpacity>
             </View>
 
-            <View style={styles.unitToggleRow}>
-                <View style={[styles.toggleContainer, { backgroundColor: colors.background.secondary }]}>
-                    <TouchableOpacity 
-                        style={[styles.toggleBtn, unit === 'g' && { backgroundColor: colors.background.card, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }]}
-                        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setUnit('g'); setQuantity('100'); }}
-                    >
-                        <Text style={[styles.toggleText, { color: colors.text.tertiary }, unit === 'g' && { color: colors.accent.primary, fontWeight: 'bold' }]}>GRAMS</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                        style={[styles.toggleBtn, unit === 'pc' && { backgroundColor: colors.background.card, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }]}
-                        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setUnit('pc'); setQuantity('1'); }}
-                    >
-                        <Text style={[styles.toggleText, { color: colors.text.tertiary }, unit === 'pc' && { color: colors.accent.primary, fontWeight: 'bold' }]}>NOS</Text>
-                    </TouchableOpacity>
-                </View>
-                {unit === 'pc' && servingWeight && (
-                    <Text style={[styles.servingNote, { color: colors.accent.primary }]}>1 Nos = {servingWeight}g</Text>
-                )}
+            <View style={[styles.segments, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                {unitOptions.map(({ key, label, start }) => {
+                    const selected = unit === key;
+                    return (
+                        <TouchableOpacity
+                            key={key}
+                            style={[styles.segment, selected && { backgroundColor: colors.background.elevated }]}
+                            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setUnit(key); setQuantity(start); }}
+                            accessibilityState={{ selected }}
+                        >
+                            <Text style={[styles.segmentText, { color: selected ? colors.tint.accentText : colors.text.tertiary }]}>{label}</Text>
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
+            {unit === 'pc' && servingWeight && (
+                <Text style={[styles.servingNote, { color: colors.text.tertiary }]}>1 Nos = {servingWeight}g</Text>
+            )}
 
             <View style={styles.presetsRow}>
-                {presets.map(p => (
-                    <TouchableOpacity 
-                        key={p} 
-                        style={[
-                            styles.preset, 
-                            { borderColor: colors.border.secondary }, 
-                            quantity === p.toString() && { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary + '08' }
-                        ]}
-                        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setQuantity(p.toString()); }}
-                    >
-                        <Text style={[styles.presetText, { color: colors.text.secondary }, quantity === p.toString() && { color: colors.accent.primary, fontWeight: '700' }]}>
-                            {p}{unit === 'g' ? 'g' : ''}
-                        </Text>
-                    </TouchableOpacity>
+                {presets.map(p => {
+                    const selected = quantity === p.toString();
+                    return (
+                        <TouchableOpacity
+                            key={p}
+                            style={[
+                                styles.preset,
+                                { backgroundColor: colors.background.card, borderColor: colors.border.primary },
+                                selected && { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary }
+                            ]}
+                            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setQuantity(p.toString()); }}
+                            accessibilityState={{ selected }}
+                        >
+                            <Text style={[styles.presetText, { color: selected ? colors.text.inverse : colors.text.secondary }]}>
+                                {p}{unit === 'g' ? 'g' : ''}
+                            </Text>
+                        </TouchableOpacity>
+                    );
+                })}
+            </View>
+
+            <View style={[styles.inputWrapper, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}>
+                <TextInput
+                    style={[styles.input, { color: colors.text.primary }]}
+                    value={quantity}
+                    onChangeText={setQuantity}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={colors.text.tertiary}
+                    selectTextOnFocus
+                />
+                <Text style={[styles.inputUnit, { color: colors.text.tertiary }]}>{unit === 'g' ? 'grams' : 'pieces'}</Text>
+            </View>
+
+            <View style={[styles.macroGrid, { backgroundColor: colors.background.elevated }]}>
+                {macroItems.map(m => (
+                    <View key={m.label} style={styles.macroItem}>
+                        <Text style={[styles.macroValue, { color: m.color }]} numberOfLines={1} adjustsFontSizeToFit>{m.value}</Text>
+                        <Text style={[styles.macroLabel, { color: colors.text.tertiary }]}>{m.label}</Text>
+                    </View>
                 ))}
             </View>
 
-            <View style={styles.inputSection}>
-                <View style={[styles.inputWrapper, { backgroundColor: colors.background.secondary, borderColor: colors.border.secondary }]}>
-                    <TextInput 
-                        style={[styles.input, { color: colors.text.primary }]}
-                        value={quantity}
-                        onChangeText={setQuantity}
-                        keyboardType="numeric"
-                        placeholder="0"
-                        placeholderTextColor={colors.text.disabled}
-                        selectTextOnFocus
-                    />
-                    <Text style={[styles.inputUnit, { color: colors.text.tertiary }]}>{unit === 'g' ? 'grams' : 'pieces'}</Text>
-                </View>
-            </View>
-
-            <View style={[styles.macroGrid, { backgroundColor: colors.background.secondary }]}>
-                <View style={styles.macroItem}>
-                    <Text style={[styles.macroValue, { color: colors.nutrition.calories }]}>{macros.calories}</Text>
-                    <Text style={[styles.macroLabel, { color: colors.text.tertiary }]}>KCAL</Text>
-                </View>
-                <View style={styles.macroDivider} />
-                <View style={styles.macroItem}>
-                    <Text style={[styles.macroValue, { color: colors.nutrition.protein }]}>{macros.protein}g</Text>
-                    <Text style={[styles.macroLabel, { color: colors.text.tertiary }]}>PRO</Text>
-                </View>
-                <View style={styles.macroDivider} />
-                <View style={styles.macroItem}>
-                    <Text style={[styles.macroValue, { color: colors.nutrition.carbs }]}>{macros.carbs}g</Text>
-                    <Text style={[styles.macroLabel, { color: colors.text.tertiary }]}>CARB</Text>
-                </View>
-                <View style={styles.macroDivider} />
-                <View style={styles.macroItem}>
-                    <Text style={[styles.macroValue, { color: colors.nutrition.fats }]}>{macros.fats}g</Text>
-                    <Text style={[styles.macroLabel, { color: colors.text.tertiary }]}>FAT</Text>
-                </View>
-            </View>
-
-            <TouchableOpacity 
-                style={[styles.addBtn, { backgroundColor: colors.accent.primary }]}
-                onPress={() => onAdd(parseFloat(quantity), unit)}
+            <TouchableOpacity
+                style={[styles.addBtn, { backgroundColor: colors.accent.primary }, amount <= 0 && { opacity: 0.4 }]}
+                disabled={amount <= 0}
+                onPress={() => onAdd(amount, unit)}
                 activeOpacity={0.8}
             >
-                <Text style={[styles.addBtnText, { color: colors.text.inverse }]}>Add to Meal</Text>
+                <Text style={[styles.addBtnText, { color: colors.text.inverse }]}>Add to meal</Text>
                 <Ionicons name="add" size={20} color={colors.text.inverse} />
             </TouchableOpacity>
         </View>
@@ -155,145 +163,122 @@ export const QuantityCard: React.FC<QuantityCardProps> = ({ food, onAdd, onCance
 
 const styles = StyleSheet.create({
     container: {
-        borderRadius: 32,
+        borderRadius: 26,
         borderWidth: 1,
-        padding: 24,
+        padding: 18,
         width: '100%',
-        elevation: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.3,
-        shadowRadius: 24,
     },
     header: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 24,
+        gap: 12,
+        marginBottom: 16,
     },
     foodName: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        letterSpacing: -0.5,
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        lineHeight: 26,
     },
     baseInfo: {
         fontSize: 13,
-        marginTop: 4,
-        fontWeight: '500',
+        marginTop: 2,
     },
     closeBtn: {
-        backgroundColor: 'rgba(0,0,0,0.05)',
-        borderRadius: 20,
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    unitToggleRow: {
+    segments: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 20,
+        borderRadius: 16,
+        borderWidth: 1,
+        padding: 4,
     },
-    toggleContainer: {
-        flexDirection: 'row',
+    segment: {
+        flex: 1,
+        minHeight: 44,
         borderRadius: 12,
-        padding: 3,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    toggleBtn: {
-        paddingHorizontal: 16,
-        paddingVertical: 6,
-        borderRadius: 9,
-    },
-    toggleText: {
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 1,
+    segmentText: {
+        fontSize: 14,
+        fontWeight: '600',
     },
     servingNote: {
-        fontSize: 11,
-        fontWeight: 'bold',
-        fontStyle: 'italic',
+        fontSize: 12,
+        marginTop: 8,
+        textAlign: 'center',
     },
     presetsRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 20,
+        marginVertical: 14,
         gap: 8,
     },
     preset: {
         flex: 1,
         height: 44,
-        borderRadius: 12,
-        borderWidth: 1.5,
+        borderRadius: 22,
+        borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
     presetText: {
         fontSize: 14,
-    },
-    inputSection: {
-        marginBottom: 24,
+        fontWeight: '700',
     },
     inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderWidth: 1.5,
-        borderRadius: 16,
-        paddingHorizontal: 20,
+        borderWidth: 1,
+        borderRadius: 18,
+        paddingHorizontal: 18,
         height: 60,
+        marginBottom: 14,
     },
     input: {
         flex: 1,
+        height: '100%',
+        paddingVertical: 0,
+        fontFamily: fonts.heading,
         fontSize: 24,
-        fontWeight: 'bold',
     },
     inputUnit: {
         fontSize: 14,
         fontWeight: '600',
-        opacity: 0.5,
     },
     macroGrid: {
         flexDirection: 'row',
-        padding: 16,
-        borderRadius: 20,
-        marginBottom: 24,
+        gap: 8,
+        paddingVertical: 14,
+        paddingHorizontal: 10,
+        borderRadius: 18,
+        marginBottom: 16,
     },
     macroItem: {
         flex: 1,
         alignItems: 'center',
     },
     macroValue: {
-        fontSize: 17,
-        fontWeight: 'bold',
+        fontFamily: fonts.heading,
+        fontSize: 18,
     },
     macroLabel: {
-        fontSize: 8,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-        marginTop: 4,
-    },
-    macroDivider: {
-        width: 1,
-        height: '40%',
-        backgroundColor: 'rgba(0,0,0,0.06)',
-        alignSelf: 'center',
+        fontSize: 12,
+        marginTop: 2,
     },
     addBtn: {
-        height: 56,
-        borderRadius: 18,
+        height: 54,
+        borderRadius: 27,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 4,
+        gap: 10,
     },
     addBtnText: {
-        fontSize: 17,
-        fontWeight: 'bold',
+        fontSize: 16,
+        fontWeight: '700',
     },
 });

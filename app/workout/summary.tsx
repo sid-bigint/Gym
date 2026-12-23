@@ -1,16 +1,20 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useTheme } from '../../src/store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
-import { spacing, borderRadius } from '../../src/constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useScreenPadding } from '../../src/store/useScreenPadding';
+import { spacing, borderRadius, fonts } from '../../src/constants/theme';
 import { format } from 'date-fns';
 
 export default function WorkoutSummaryScreen() {
     const { id } = useLocalSearchParams();
     const { getWorkoutHistory, getExerciseHistory, streak } = useWorkoutStore();
     const { colors } = useTheme();
+    const { safeTop } = useScreenPadding();
+    const insets = useSafeAreaInsets();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [workout, setWorkout] = useState<any>(null);
@@ -122,50 +126,62 @@ export default function WorkoutSummaryScreen() {
         <View style={styles.container}>
             <Stack.Screen options={{ headerShown: false }} />
 
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={[styles.content, { paddingTop: safeTop + 24 }]}
+                showsVerticalScrollIndicator={false}
+            >
 
                 {/* Header Section */}
                 <View style={styles.header}>
                     <View style={styles.congratsIcon}>
-                        <Ionicons name="trophy" size={40} color="#FFD700" />
+                        <Ionicons name="trophy" size={34} color={colors.tint.accentText} />
                     </View>
-                    <Text style={styles.title}>Workout Complete!</Text>
+                    <Text style={styles.title}>Workout complete!</Text>
                     <Text style={styles.date}>{format(new Date(), 'EEEE, MMMM do')}</Text>
                 </View>
 
                 {/* Main Stats Grid */}
                 <View style={styles.statsGrid}>
                     <View style={styles.statCard}>
-                        <Ionicons name="time-outline" size={24} color={colors.accent.primary} />
+                        <View style={[styles.iconTile, { backgroundColor: colors.tint.accentBg }]}>
+                            <Ionicons name="time-outline" size={22} color={colors.tint.accentText} />
+                        </View>
                         <Text style={styles.statValue}>{Math.floor(stats.duration)}m</Text>
                         <Text style={styles.statLabel}>Duration</Text>
                     </View>
                     <View style={styles.statCard}>
-                        <Ionicons name="barbell-outline" size={24} color={colors.accent.secondary} />
+                        <View style={[styles.iconTile, { backgroundColor: colors.tint.blueBg }]}>
+                            <Ionicons name="barbell-outline" size={22} color={colors.tint.blueText} />
+                        </View>
                         <Text style={styles.statValue}>{(stats.volume / 1000).toFixed(1)}k</Text>
-                        <Text style={styles.statLabel}>Vol (kg)</Text>
+                        <Text style={styles.statLabel}>Volume (kg)</Text>
                     </View>
                     <View style={styles.statCard}>
-                        <Ionicons name="layers-outline" size={24} color={colors.status.info} />
+                        <View style={[styles.iconTile, { backgroundColor: colors.tint.purpleBg }]}>
+                            <Ionicons name="layers-outline" size={22} color={colors.tint.purpleText} />
+                        </View>
                         <Text style={styles.statValue}>{stats.sets}</Text>
                         <Text style={styles.statLabel}>Sets</Text>
                     </View>
-                    <View style={[styles.statCard, stats.records > 0 && { backgroundColor: 'rgba(255, 215, 0, 0.1)', borderColor: '#FFD700' }]}>
-                        <Ionicons name="flame" size={24} color={stats.records > 0 ? "#FFD700" : colors.text.tertiary} />
-                        <Text style={[styles.statValue, stats.records > 0 && { color: "#FFD700" }]}>{stats.records}</Text>
+                    <View style={[styles.statCard, stats.records > 0 && { borderColor: colors.tint.orangeText }]}>
+                        <View style={[styles.iconTile, { backgroundColor: stats.records > 0 ? colors.tint.orangeBg : colors.background.elevated }]}>
+                            <Ionicons name="ribbon-outline" size={22} color={stats.records > 0 ? colors.tint.orangeText : colors.text.tertiary} />
+                        </View>
+                        <Text style={[styles.statValue, stats.records > 0 && { color: colors.tint.orangeText }]}>{stats.records}</Text>
                         <Text style={styles.statLabel}>Records</Text>
                     </View>
                 </View>
 
-                <View style={[styles.streakHighlight, { backgroundColor: 'rgba(249, 115, 22, 0.12)', borderColor: 'rgba(249, 115, 22, 0.35)' }]}>
-                    <View style={styles.streakHighlightIcon}>
-                        <Ionicons name="flame" size={22} color="#FB923C" />
+                <View style={styles.streakHighlight}>
+                    <View style={[styles.iconTile, { backgroundColor: colors.tint.orangeBg }]}>
+                        <Ionicons name="flame" size={22} color={colors.tint.orangeText} />
                     </View>
                     <View style={{ flex: 1 }}>
-                        <Text style={[styles.streakHighlightValue, { color: colors.text.primary }]}>
+                        <Text style={styles.streakHighlightValue}>
                             {streak.current} day streak
                         </Text>
-                        <Text style={[styles.streakHighlightText, { color: colors.text.secondary }]}>
+                        <Text style={styles.streakHighlightText}>
                             {streak.current > 0
                                 ? `Best streak ${streak.longest} days. Keep showing up tomorrow to grow it.`
                                 : 'Today started your next wave of consistency.'}
@@ -173,7 +189,7 @@ export default function WorkoutSummaryScreen() {
                     </View>
                 </View>
 
-                <Text style={styles.sectionTitle}>Exercise Summary</Text>
+                <Text style={styles.sectionTitle}>Exercise summary</Text>
 
                 {exerciseStats.map((ex, idx) => (
                     <View key={idx} style={styles.exerciseCard}>
@@ -181,14 +197,14 @@ export default function WorkoutSummaryScreen() {
                             <Text style={styles.exName}>{ex.name}</Text>
                             {ex.isPR && (
                                 <View style={styles.prBadge}>
-                                    <Text style={styles.prText}>NEW PR</Text>
+                                    <Text style={styles.prText}>New PR</Text>
                                 </View>
                             )}
                         </View>
 
                         <View style={styles.exStatsRow}>
-                            <Text style={styles.exStat}>{ex.sets} Sets</Text>
-                            <Text style={styles.exStat}>Best: {ex.bestWeight}kg</Text>
+                            <Text style={styles.exStat}>{ex.sets} {ex.sets === 1 ? 'set' : 'sets'}</Text>
+                            <Text style={styles.exStat}>Best: {ex.bestWeight} kg</Text>
                             {ex.improvement && (
                                 <Text style={styles.improvedText}>
                                     <Ionicons name="trending-up" size={14} /> {ex.improvement}
@@ -200,9 +216,9 @@ export default function WorkoutSummaryScreen() {
 
             </ScrollView>
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 10) + 8 }]}>
                 <TouchableOpacity style={styles.doneBtn} onPress={handleDone}>
-                    <Text style={styles.doneBtnText}>Back to Home</Text>
+                    <Text style={styles.doneBtnText}>Back to home</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -215,156 +231,164 @@ const createStyles = (colors: any) => StyleSheet.create({
         backgroundColor: colors.background.primary,
     },
     content: {
-        padding: spacing.xl,
-        paddingBottom: 100,
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.xl,
     },
     header: {
         alignItems: 'center',
-        marginTop: 40,
-        marginBottom: 40,
+        marginBottom: spacing.xxl,
     },
     congratsIcon: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(255, 215, 0, 0.1)',
+        width: 72,
+        height: 72,
+        borderRadius: 24,
+        backgroundColor: colors.tint.accentBg,
+        borderWidth: 1,
+        borderColor: colors.tint.accentBorder,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 16,
     },
     title: {
-        fontSize: 28,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
+        textAlign: 'center',
         color: colors.text.primary,
-        marginBottom: 8,
+        marginBottom: 4,
     },
     date: {
         fontSize: 14,
         color: colors.text.tertiary,
     },
+    iconTile: {
+        width: 42,
+        height: 42,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     statsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 12,
-        marginBottom: 32,
+        marginBottom: 12,
     },
     statCard: {
-        width: '48%', // Approx half
+        flexBasis: '45%',
+        flexGrow: 1,
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
+        borderRadius: 22,
         padding: 16,
-        alignItems: 'center',
         borderWidth: 1,
-        borderColor: colors.border.secondary,
+        borderColor: colors.border.primary,
     },
     statValue: {
-        fontSize: 24,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 26,
+        lineHeight: 32,
         color: colors.text.primary,
-        marginTop: 8,
-        marginBottom: 4,
+        marginTop: 12,
     },
     statLabel: {
-        fontSize: 12,
-        color: colors.text.secondary,
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        fontSize: 13,
+        color: colors.text.tertiary,
     },
     sectionTitle: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: '700',
+        lineHeight: 26,
         color: colors.text.primary,
-        marginBottom: 16,
+        marginBottom: 12,
     },
     streakHighlight: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        borderRadius: borderRadius.lg,
+        backgroundColor: colors.background.card,
+        borderColor: colors.border.primary,
+        borderRadius: 22,
         padding: 16,
         borderWidth: 1,
         marginBottom: 24,
     },
-    streakHighlightIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'rgba(251, 146, 60, 0.14)',
-    },
     streakHighlightValue: {
-        fontSize: 20,
-        fontWeight: '800',
-        marginBottom: 2,
+        fontFamily: fonts.heading,
+        fontSize: 18,
+        lineHeight: 24,
+        color: colors.text.primary,
     },
     streakHighlightText: {
         fontSize: 13,
         lineHeight: 18,
+        color: colors.text.tertiary,
     },
     exerciseCard: {
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
+        borderRadius: 22,
         padding: 16,
         marginBottom: 12,
         borderWidth: 1,
-        borderColor: colors.border.secondary,
+        borderColor: colors.border.primary,
     },
     exHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 8,
+        gap: 12,
+        marginBottom: 6,
     },
     exName: {
-        fontSize: 16,
-        fontWeight: '700',
+        flex: 1,
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        lineHeight: 22,
         color: colors.text.primary,
     },
     prBadge: {
-        backgroundColor: '#FFD700',
-        paddingHorizontal: 8,
+        backgroundColor: colors.tint.orangeBg,
+        paddingHorizontal: 10,
         paddingVertical: 4,
-        borderRadius: 8,
+        borderRadius: borderRadius.full,
     },
     prText: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: 'black',
+        fontSize: 12,
+        fontWeight: '700',
+        color: colors.tint.orangeText,
     },
     exStatsRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: 16,
+        columnGap: 16,
+        rowGap: 4,
     },
     exStat: {
         fontSize: 14,
-        color: colors.text.secondary,
+        color: colors.text.tertiary,
     },
     improvedText: {
         fontSize: 14,
-        color: colors.status.success,
+        color: colors.tint.accentText,
         fontWeight: '600',
     },
     footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        padding: spacing.xl,
+        paddingHorizontal: spacing.xl,
+        paddingTop: 12,
         backgroundColor: colors.background.primary,
         borderTopWidth: 1,
         borderTopColor: colors.border.primary,
     },
     doneBtn: {
+        height: 52,
         backgroundColor: colors.accent.primary,
-        paddingVertical: 16,
         borderRadius: borderRadius.full,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     doneBtnText: {
         fontSize: 16,
-        fontWeight: 'bold',
+        fontWeight: '700',
         color: colors.text.inverse,
     },
 });

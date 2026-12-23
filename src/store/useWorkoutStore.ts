@@ -472,6 +472,9 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
         const newSet: ActiveSet = {
             exerciseId,
             exerciseName,
+            exerciseImage: lastIndex >= 0
+                ? sets[lastIndex].exerciseImage
+                : get().exercises.find(e => e.id === exerciseId)?.images?.[0],
             setNumber: lastSetNumber + 1,
             weight: lastIndex >= 0 ? sets[lastIndex].weight : '0',
             reps: lastIndex >= 0 ? sets[lastIndex].reps : '10',

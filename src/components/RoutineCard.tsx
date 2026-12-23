@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { formatDistanceToNow } from 'date-fns';
 import { useTheme } from '../store/useTheme';
-import { borderRadius, shadows } from '../constants/theme';
+import { fonts } from '../constants/theme';
 
 interface RoutineCardProps {
     item: any;
@@ -17,6 +17,8 @@ interface RoutineCardProps {
     onPin?: (id: number) => void;
     onStartWorkout?: (id: number) => void;
     styleOverride?: any;
+    /** Bright accent version, used for the most recently performed routine */
+    featured?: boolean;
 }
 
 export const RoutineCard = React.memo(function RoutineCard({
@@ -29,9 +31,16 @@ export const RoutineCard = React.memo(function RoutineCard({
     onDelete,
     onPin,
     onStartWorkout,
-    styleOverride
+    styleOverride,
+    featured = false
 }: RoutineCardProps) {
     const { colors } = useTheme();
+    const titleColor = featured ? colors.text.inverse : colors.text.primary;
+    const mutedColor = featured ? colors.text.inverse : colors.text.tertiary;
+    const iconBg = featured ? 'rgba(0,0,0,0.12)' : colors.background.elevated;
+    const badgeBg = featured ? colors.text.inverse : colors.background.elevated;
+    const badgeText = featured ? colors.accent.primary : colors.text.tertiary;
+    const startColor = featured ? colors.accent.primary : colors.tint.accentText;
 
     const renderAnalytics = () => {
         if (!analytics) return null;
@@ -50,14 +59,14 @@ export const RoutineCard = React.memo(function RoutineCard({
 
         return (
             <View style={styles.analyticsContainer}>
-                <View style={styles.analyticBadge}>
-                    <Ionicons name="calendar-outline" size={12} color={colors.text.tertiary} />
-                    <Text style={[styles.analyticText, { color: colors.text.tertiary }]}>{lastPerformedStr}</Text>
+                <View style={[styles.analyticBadge, { backgroundColor: badgeBg }]}>
+                    <Ionicons name="calendar-outline" size={12} color={badgeText} />
+                    <Text style={[styles.analyticText, { color: badgeText }]}>{lastPerformedStr}</Text>
                 </View>
                 {avgMins > 0 && (
-                    <View style={styles.analyticBadge}>
-                        <Ionicons name="stopwatch-outline" size={12} color={colors.text.tertiary} />
-                        <Text style={[styles.analyticText, { color: colors.text.tertiary }]}>~{avgMins}m avg</Text>
+                    <View style={[styles.analyticBadge, { backgroundColor: badgeBg }]}>
+                        <Ionicons name="stopwatch-outline" size={12} color={badgeText} />
+                        <Text style={[styles.analyticText, { color: badgeText }]}>~{avgMins}m avg</Text>
                     </View>
                 )}
             </View>
@@ -80,63 +89,72 @@ export const RoutineCard = React.memo(function RoutineCard({
             style={[
                 styles.card,
                 {
-                    backgroundColor: colors.background.card,
-                    borderColor: isSelected ? colors.status.error : colors.border.primary,
+                    backgroundColor: featured ? colors.accent.primary : colors.background.card,
+                    borderColor: isSelected ? colors.status.error : featured ? colors.accent.primary : colors.border.primary,
                     borderWidth: isSelected ? 2 : 1
                 },
                 styleOverride
             ]}
         >
+            {featured && (
+                <View style={[styles.heroCircle, { backgroundColor: colors.accent.secondary }]} pointerEvents="none" />
+            )}
             <View style={[styles.cardContent, { opacity: (isSelectionMode && !isSelected) ? 0.6 : 1 }]}>
                 <View style={styles.cardHeaderRow}>
-                    <View style={{ flex: 1, marginLeft: 10 }}>
+                    <View style={{ flex: 1 }}>
                         <View style={styles.titleRow}>
-                            <Text style={[styles.cardTitle, { color: colors.text.primary }]}>{item.name}</Text>
-                            {item.isPinned && <Ionicons name="star" size={14} color={colors.accent.warning} style={{ marginLeft: 6 }} />}
+                            <Text style={[styles.cardTitle, featured && styles.cardTitleFeatured, { color: titleColor }]}>{item.name}</Text>
+                            {item.isPinned && <Ionicons name="star" size={14} color={featured ? colors.text.inverse : colors.tint.orangeText} style={{ marginLeft: 6 }} />}
                         </View>
-                        <Text style={[styles.cardSubtitle, { color: colors.text.tertiary }]} numberOfLines={1}>
+                        <Text style={[styles.cardSubtitle, { color: mutedColor }]} numberOfLines={1}>
                             {item.exercises?.length > 0
                                 ? item.exercises.map((e: any) => e.exercise?.name).join(', ')
                                 : 'No exercises'}
                         </Text>
                     </View>
                     {isSelected && (
-                        <View style={{ backgroundColor: colors.status.error + '20', borderRadius: 12, padding: 4 }}>
-                            <Ionicons name="checkmark-circle" size={24} color={colors.status.error} />
+                        <View style={{ backgroundColor: colors.tint.redBg, borderRadius: 16, padding: 4, marginLeft: 8 }}>
+                            <Ionicons name="checkmark-circle" size={24} color={colors.tint.redText} />
                         </View>
                     )}
                 </View>
 
                 {renderAnalytics()}
 
-                <View style={[styles.actionRow, { opacity: isSelectionMode ? 0.3 : 1 }]} pointerEvents={isSelectionMode ? "none" : "auto"}>
+                <View style={[styles.actionRow, { opacity: isSelectionMode ? 0.3 : 1, borderTopColor: featured ? 'rgba(0,0,0,0.12)' : colors.border.primary }]} pointerEvents={isSelectionMode ? "none" : "auto"}>
                     <TouchableOpacity
-                        style={[styles.iconButton, { backgroundColor: colors.background.elevated, marginRight: 8 }]}
+                        style={[styles.iconButton, { backgroundColor: iconBg, marginRight: 8 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit routine"
                         onPress={() => router.push({ pathname: '/programs/create', params: { id: item.id } })}
                     >
-                        <Ionicons name="pencil" size={18} color={colors.text.primary} />
+                        <Ionicons name="pencil" size={18} color={titleColor} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.iconButton, { backgroundColor: item.isPinned ? colors.accent.warning + '20' : colors.background.elevated, marginRight: 8 }]}
+                        style={[styles.iconButton, { backgroundColor: item.isPinned && !featured ? colors.tint.orangeBg : iconBg, marginRight: 8 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.isPinned ? 'Unpin routine' : 'Pin routine'}
                         onPress={() => onPin && onPin(item.id)}
                     >
-                        <Ionicons name={item.isPinned ? "star" : "star-outline"} size={18} color={item.isPinned ? colors.accent.warning : colors.text.primary} />
+                        <Ionicons name={item.isPinned ? "star" : "star-outline"} size={18} color={item.isPinned && !featured ? colors.tint.orangeText : titleColor} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.iconButton, { backgroundColor: 'rgba(255, 59, 48, 0.1)', marginRight: 'auto' }]}
+                        style={[styles.iconButton, { backgroundColor: featured ? iconBg : colors.tint.redBg, marginRight: 'auto' }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete routine"
                         onPress={() => onDelete && onDelete(item.id)}
                     >
-                        <Ionicons name="trash" size={18} color={colors.status.error} />
+                        <Ionicons name="trash" size={18} color={featured ? titleColor : colors.tint.redText} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.startBtn, { backgroundColor: colors.accent.primary }]}
+                        style={[styles.startBtn, { backgroundColor: featured ? colors.text.inverse : colors.background.elevated }]}
                         onPress={() => onStartWorkout && onStartWorkout(item.id)}
                     >
-                        <Text style={[styles.startBtnText, { color: colors.text.inverse }]}>Start</Text>
-                        <Ionicons name="play" size={16} color={colors.text.inverse} style={{ marginLeft: 4 }} />
+                        <Ionicons name="play" size={14} color={startColor} />
+                        <Text style={[styles.startBtnText, { color: startColor }]}>Start</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -146,9 +164,8 @@ export const RoutineCard = React.memo(function RoutineCard({
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: borderRadius.lg,
+        borderRadius: 22,
         marginBottom: 12,
-        ...shadows.sm,
         overflow: 'hidden',
     },
     cardContent: {
@@ -159,17 +176,27 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 16,
     },
-    headerInfo: {
-        flex: 1,
+    heroCircle: {
+        position: 'absolute',
+        top: -40,
+        right: -50,
+        width: 160,
+        height: 160,
+        borderRadius: 80,
+        opacity: 0.5,
     },
     titleRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     cardTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        marginBottom: 4,
+        fontFamily: fonts.heading,
+        fontSize: 19,
+        marginBottom: 2,
+        flexShrink: 1,
+    },
+    cardTitleFeatured: {
+        fontSize: 24,
     },
     cardSubtitle: {
         fontSize: 14,
@@ -183,10 +210,9 @@ const styles = StyleSheet.create({
     analyticBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(150,150,150,0.1)',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
         gap: 4,
     },
     analyticText: {
@@ -197,22 +223,22 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         borderTopWidth: 1,
-        borderTopColor: 'rgba(150,150,150,0.1)',
-        paddingTop: 16,
+        paddingTop: 14,
     },
     iconButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
     startBtn: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
         paddingHorizontal: 20,
-        paddingVertical: 10,
-        borderRadius: 20,
+        height: 44,
+        borderRadius: 22,
     },
     startBtnText: {
         fontSize: 15,

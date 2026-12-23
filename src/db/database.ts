@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import exerciseSource from '../data/exerciseData.json';
+import { LEGACY_EXERCISE_ALIASES } from '../data/legacyExerciseAliases';
 import { PREDEFINED_BUNDLES } from '../data/exploreBundles';
 
 // V8: NPE Check and Strict Sanitization
@@ -33,19 +34,22 @@ export async function initDatabase() {
     // 1. Migration: Add program_id to routines if missing
     try {
       const tableInfo = await db.getAllAsync<any>("PRAGMA table_info(routines)");
-      const hasProgramId = tableInfo.some(col => col.name === 'program_id');
-      if (!hasProgramId) {
-        console.log("Migrating routines table: Adding program_id column");
-        await db.execAsync("ALTER TABLE routines ADD COLUMN program_id TEXT");
-      }
+      // On a fresh install the table doesn't exist yet (it is created below), so nothing to migrate.
+      if (tableInfo.length > 0) {
+        const hasProgramId = tableInfo.some(col => col.name === 'program_id');
+        if (!hasProgramId) {
+          console.log("Migrating routines table: Adding program_id column");
+          await db.execAsync("ALTER TABLE routines ADD COLUMN program_id TEXT");
+        }
 
-      // Backfill Check
-      for (const bundle of PREDEFINED_BUNDLES) {
-        for (const rTemplate of bundle.routines) {
-          await db.runAsync(
-            'UPDATE routines SET program_id = ? WHERE name = ? AND program_id IS NULL',
-            [bundle.id, rTemplate.name]
-          );
+        // Backfill Check
+        for (const bundle of PREDEFINED_BUNDLES) {
+          for (const rTemplate of bundle.routines) {
+            await db.runAsync(
+              'UPDATE routines SET program_id = ? WHERE name = ? AND program_id IS NULL',
+              [bundle.id, rTemplate.name]
+            );
+          }
         }
       }
     } catch (e) {
@@ -69,7 +73,7 @@ export async function initDatabase() {
       const userTableInfo2 = await db.getAllAsync<any>("PRAGMA table_info(users)");
       const existingCols = new Set(userTableInfo2.map((col: any) => col.name));
 
-      const newColumns = [
+      const newColumns = userTableInfo2.length === 0 ? [] : [
         { name: 'body_fat_percent', type: 'REAL' },
         { name: 'sleep_hours', type: 'TEXT' },
         { name: 'meals_per_day', type: 'INTEGER' },
@@ -120,7 +124,7 @@ export async function initDatabase() {
       const routinesInfo = await db.getAllAsync<any>("PRAGMA table_info(routines)");
       const existingCols = new Set(routinesInfo.map((col: any) => col.name));
       
-      const newCols = [
+      const newCols = routinesInfo.length === 0 ? [] : [
         { name: 'folder_id', type: 'INTEGER' },
         { name: 'is_pinned', type: 'INTEGER DEFAULT 0' },
         { name: 'order_index', type: 'INTEGER DEFAULT 0' }
@@ -407,6 +411,16 @@ export async function initDatabase() {
             );
         `);
 
+    // Saved meals: number of servings a recipe makes
+    try {
+      const smInfo = await db.getAllAsync<any>("PRAGMA table_info(saved_meals)");
+      if (smInfo.length > 0 && !smInfo.some((col: any) => col.name === 'servings')) {
+        await db.execAsync("ALTER TABLE saved_meals ADD COLUMN servings REAL DEFAULT 1");
+      }
+    } catch (e) {
+      console.warn("saved_meals servings migration failed:", e);
+    }
+
     // --- MEAL SESSION MIGRATION ---
     try {
       const nlInfo = await db.getAllAsync<any>("PRAGMA table_info(nutrition_logs)");
@@ -451,23 +465,12 @@ export async function initDatabase() {
 
     console.log('All tables created/verified successfully');
 
-    // Seed exercises if table is empty
+    // Install / upgrade the built-in exercise library (GIF dataset)
     try {
-      const result = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM exercises');
-      if (result && result.count === 0) {
-        console.log(`Seeding exercises...`);
-        await db.withTransactionAsync(async () => {
-          for (const ex of exerciseSource.exercises) {
-            await db.runAsync(
-              'INSERT INTO exercises (name, muscle_group, type, is_custom, instructions, images) VALUES (?, ?, ?, ?, ?, ?)',
-              [ex.name || 'Unknown', ex.category || 'General', ex.type || 'General', 0, JSON.stringify(ex.instructions || []), JSON.stringify(ex.images || [])]
-            );
-          }
-        });
-        console.log('Exercises seeded successfully');
-      }
+      await installExerciseLibrary(db);
+      await migrateLegacyExercises(db);
     } catch (seedError) {
-      console.error('Error seeding exercises:', seedError);
+      console.error('Error installing exercise library:', seedError);
     }
 
     // Re-enable foreign keys
@@ -478,4 +481,138 @@ export async function initDatabase() {
     console.error('Database initialization failed:', error);
     throw error;
   }
+}
+
+/**
+ * Installs the built-in exercise library.
+ *
+ * - Fresh install: inserts every exercise.
+ * - Upgrade from the old library (rows without source_id): exercises whose name matches a new
+ *   one are updated in place (so saved routines/history keep working); old exercises that are
+ *   still referenced by routines or history are kept as custom exercises; unreferenced old
+ *   ones are removed. Custom exercises created by the user are never touched.
+ *
+ * Idempotent: does nothing once any row has a source_id.
+ */
+async function installExerciseLibrary(db: SQLite.SQLiteDatabase) {
+  const cols = await db.getAllAsync<any>('PRAGMA table_info(exercises)');
+  if (!cols.some(c => c.name === 'source_id')) {
+    await db.execAsync('ALTER TABLE exercises ADD COLUMN source_id TEXT');
+  }
+  if (!cols.some(c => c.name === 'target')) {
+    await db.execAsync('ALTER TABLE exercises ADD COLUMN target TEXT');
+  }
+
+  const installed = await db.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) as count FROM exercises WHERE source_id IS NOT NULL'
+  );
+  if (installed && installed.count > 0) return;
+
+  console.log('Installing exercise library...');
+  const oldRows = await db.getAllAsync<{ id: number; name: string }>(
+    'SELECT id, name FROM exercises WHERE is_custom = 0 AND source_id IS NULL'
+  );
+  const oldByName = new Map<string, number>();
+  for (const row of oldRows) oldByName.set(row.name.trim().toLowerCase(), row.id);
+
+  // Find every table that points at exercises.id so we never orphan history.
+  const tables = await db.getAllAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+  );
+  const referencing: string[] = [];
+  for (const t of tables) {
+    if (t.name === 'exercises') continue;
+    const info = await db.getAllAsync<any>(`PRAGMA table_info(${t.name})`);
+    if (info.some(c => c.name === 'exercise_id')) referencing.push(t.name);
+  }
+
+  await db.withTransactionAsync(async () => {
+    for (const ex of exerciseSource.exercises) {
+      const params = [
+        ex.category || 'General',
+        ex.type || 'General',
+        JSON.stringify(ex.instructions || []),
+        JSON.stringify(ex.images || []),
+        ex.sourceId || null,
+        ex.target || null,
+      ];
+      const key = (ex.name || '').trim().toLowerCase();
+      const existingId = oldByName.get(key);
+      if (existingId !== undefined) {
+        await db.runAsync(
+          'UPDATE exercises SET name = ?, muscle_group = ?, type = ?, instructions = ?, images = ?, source_id = ?, target = ? WHERE id = ?',
+          [ex.name, ...params, existingId]
+        );
+        oldByName.delete(key);
+      } else {
+        await db.runAsync(
+          'INSERT INTO exercises (name, muscle_group, type, instructions, images, source_id, target, is_custom) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
+          [ex.name || 'Unknown', ...params]
+        );
+      }
+    }
+
+    // Old exercises with no match in the new library.
+    for (const oldId of oldByName.values()) {
+      let used = false;
+      for (const table of referencing) {
+        const hit = await db.getFirstAsync<any>(`SELECT 1 AS x FROM ${table} WHERE exercise_id = ? LIMIT 1`, [oldId]);
+        if (hit) { used = true; break; }
+      }
+      if (used) {
+        // Keep it (as a custom exercise) so routines and workout history stay intact.
+        await db.runAsync('UPDATE exercises SET is_custom = 1 WHERE id = ?', [oldId]);
+      } else {
+        await db.runAsync('DELETE FROM exercises WHERE id = ?', [oldId]);
+      }
+    }
+  });
+  console.log('Exercise library installed');
+}
+
+/**
+ * Cleans up exercises left over from the previous (free-exercise-db) library.
+ *
+ * Runs on every start but only touches rows that still carry an old picture:
+ *  - if a clear equivalent exists in the new library (see LEGACY_EXERCISE_ALIASES), every routine
+ *    and workout record is pointed at the library exercise and the old row is deleted;
+ *  - otherwise the row stays (so history is not lost) but the old pictures are removed.
+ */
+async function migrateLegacyExercises(db: SQLite.SQLiteDatabase) {
+  const legacy = await db.getAllAsync<{ id: number; name: string }>(
+    "SELECT id, name FROM exercises WHERE source_id IS NULL AND images LIKE '%free-exercise-db%'"
+  );
+  if (legacy.length === 0) return;
+
+  const tables = await db.getAllAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+  );
+  const referencing: string[] = [];
+  for (const t of tables) {
+    if (t.name === 'exercises') continue;
+    const info = await db.getAllAsync<any>(`PRAGMA table_info(${t.name})`);
+    if (info.some(c => c.name === 'exercise_id')) referencing.push(t.name);
+  }
+
+  await db.withTransactionAsync(async () => {
+    for (const row of legacy) {
+      const targetName = LEGACY_EXERCISE_ALIASES[row.name.trim().toLowerCase()];
+      const target = targetName
+        ? await db.getFirstAsync<{ id: number }>(
+            'SELECT id FROM exercises WHERE source_id IS NOT NULL AND LOWER(name) = ? LIMIT 1',
+            [targetName.toLowerCase()]
+          )
+        : null;
+
+      if (target) {
+        for (const table of referencing) {
+          await db.runAsync(`UPDATE ${table} SET exercise_id = ? WHERE exercise_id = ?`, [target.id, row.id]);
+        }
+        await db.runAsync('DELETE FROM exercises WHERE id = ?', [row.id]);
+      } else {
+        await db.runAsync("UPDATE exercises SET images = '[]' WHERE id = ?", [row.id]);
+      }
+    }
+  });
+  console.log(`Migrated ${legacy.length} legacy exercises`);
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { auth } from '../config/firebase';
 import { onAuthStateChanged, signInAnonymously, signOut, User } from 'firebase/auth';
 import { signOutGoogleSession } from '../services/authService';
+import { CloudSyncService } from '../services/cloudSyncService';
 
 export interface AuthUser {
     id: string;
@@ -114,11 +115,20 @@ export const useAuthStore = create<AuthState>((set) => ({
             const currentUser = auth.currentUser;
             
             if (currentUser) {
-                await currentUser.delete();
+                // The online copy has to go first: without an account it can no longer be reached.
+                await CloudSyncService.deleteCloudData();
+                try {
+                    await currentUser.delete();
+                } catch (error) {
+                    // The account still exists, so put its backup back.
+                    CloudSyncService.scheduleBackup('account-delete-failed');
+                    throw error;
+                }
             }
-            
+
             await signOutGoogleSession();
             await UserRepository.clearAllUserData();
+            await CloudSyncService.forgetAccount();
             
             set({ user: null, isAuthenticated: false });
         } catch (error: any) {

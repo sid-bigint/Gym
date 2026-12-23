@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-import { spacing, shadows } from '../../constants/theme';
+import { fonts } from '../../constants/theme';
 import { UserProfile } from '../../types';
-import { LinearGradient } from 'expo-linear-gradient';
 import BadgesModal from './BadgesModal';
 import { BADGES } from '../../constants/badges';
 
@@ -13,7 +12,7 @@ interface GamificationWidgetProps {
 }
 
 export function GamificationWidget({ user }: GamificationWidgetProps) {
-    const { colors, mode } = useTheme();
+    const { colors } = useTheme();
     const [showBadges, setShowBadges] = useState(false);
 
     if (!user) return null;
@@ -24,11 +23,11 @@ export function GamificationWidget({ user }: GamificationWidgetProps) {
     const progress = Math.min(xp / xpForNextLevel, 1);
 
     return (
-        <View style={[styles.container, { backgroundColor: colors.background.card }]}>
+        <View style={[styles.container, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
             <View style={styles.header}>
-                <View style={styles.levelBadge}>
-                    <Ionicons name="star" size={14} color="#F59E0B" />
-                    <Text style={styles.levelText}>Level {level}</Text>
+                <View style={[styles.levelBadge, { backgroundColor: colors.tint.orangeBg }]}>
+                    <Ionicons name="star" size={14} color={colors.tint.orangeText} />
+                    <Text style={[styles.levelText, { color: colors.tint.orangeText }]}>Level {level}</Text>
                 </View>
                 <Text style={[styles.xpText, { color: colors.text.tertiary }]}>
                     {xp} / {xpForNextLevel} XP
@@ -36,20 +35,15 @@ export function GamificationWidget({ user }: GamificationWidgetProps) {
             </View>
 
             <View style={styles.progressContainer}>
-                <View style={[styles.progressTrack, { backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-                    <LinearGradient
-                        colors={['#F59E0B', '#EF4444']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={[styles.progressFill, { width: `${progress * 100}%` }]}
-                    />
+                <View style={[styles.progressTrack, { backgroundColor: colors.background.elevated }]}>
+                    <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: colors.accent.primary }]} />
                 </View>
             </View>
 
             <View style={styles.badgesHeaderRow}>
-                <Text style={[styles.badgesTitle, { color: colors.text.tertiary }]}>RECENT BADGES</Text>
-                <TouchableOpacity onPress={() => setShowBadges(true)}>
-                    <Text style={styles.viewAllBtn}>View All ({user.badges?.length || 0})</Text>
+                <Text style={[styles.badgesTitle, { color: colors.text.primary }]}>Recent badges</Text>
+                <TouchableOpacity onPress={() => setShowBadges(true)} hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}>
+                    <Text style={[styles.viewAllBtn, { color: colors.tint.accentText }]}>View all ({user.badges?.length || 0})</Text>
                 </TouchableOpacity>
             </View>
 
@@ -58,8 +52,8 @@ export function GamificationWidget({ user }: GamificationWidgetProps) {
                     {user.badges.slice(-3).map((badgeId, idx) => {
                         const bInfo = BADGES.find(b => b.id === badgeId);
                         return (
-                            <View key={idx} style={[styles.badgeItem, { backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)' }]}>
-                                <Ionicons name={bInfo?.icon as any || 'medal'} size={16} color={bInfo?.color || '#3B82F6'} />
+                            <View key={idx} style={[styles.badgeItem, { backgroundColor: colors.background.elevated }]}>
+                                <Ionicons name={bInfo?.icon as any || 'medal'} size={16} color={bInfo?.color || colors.tint.blueText} />
                                 <Text style={[styles.badgeText, { color: colors.text.secondary }]} numberOfLines={1}>
                                     {bInfo?.name || badgeId}
                                 </Text>
@@ -81,87 +75,19 @@ export function GamificationWidget({ user }: GamificationWidgetProps) {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        padding: spacing.lg,
-        borderRadius: 24,
-        marginBottom: spacing.xl,
-        ...shadows.sm,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    levelBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(245, 158, 11, 0.1)',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-        gap: 4,
-        borderWidth: 1,
-        borderColor: 'rgba(245, 158, 11, 0.2)',
-    },
-    levelText: {
-        color: '#F59E0B',
-        fontSize: 14,
-        fontWeight: 'bold',
-    },
-    xpText: {
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    progressContainer: {
-        marginBottom: 12,
-    },
-    progressTrack: {
-        height: 8,
-        borderRadius: 4,
-        overflow: 'hidden',
-    },
-    progressFill: {
-        height: '100%',
-        borderRadius: 4,
-    },
-    badgesHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginTop: 12,
-        marginBottom: 8,
-    },
-    badgesTitle: {
-        fontSize: 10,
-        fontWeight: '800',
-        letterSpacing: 1.5,
-    },
-    viewAllBtn: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#22C55E',
-    },
-    noBadgesText: {
-        fontSize: 12,
-        fontStyle: 'italic',
-        marginTop: 4,
-    },
-    badgesContainer: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    badgeItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 6,
-        borderRadius: 8,
-        flex: 1,
-    },
-    badgeText: {
-        fontSize: 11,
-        fontWeight: '600',
-    },
+    container: { padding: 16, borderRadius: 24, borderWidth: 1 },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    levelBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+    levelText: { fontSize: 13, fontWeight: '700' },
+    xpText: { fontSize: 12, fontWeight: '600' },
+    progressContainer: { marginBottom: 4 },
+    progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+    progressFill: { height: '100%', borderRadius: 4 },
+    badgesHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 10 },
+    badgesTitle: { fontFamily: fonts.heading, fontSize: 17 },
+    viewAllBtn: { fontSize: 13, fontWeight: '600' },
+    noBadgesText: { fontSize: 13 },
+    badgesContainer: { flexDirection: 'row', gap: 8 },
+    badgeItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14 },
+    badgeText: { flexShrink: 1, fontSize: 12, fontWeight: '600' },
 });

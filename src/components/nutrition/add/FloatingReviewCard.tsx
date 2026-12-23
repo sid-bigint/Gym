@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../store/useTheme';
+import { fonts } from '../../../constants/theme';
 import * as Haptics from 'expo-haptics';
 
 interface FloatingReviewCardProps {
@@ -20,6 +21,8 @@ interface FloatingReviewCardProps {
     onFinish: (sessionName: string) => void;
     onSaveTemplate: () => void;
     onRemoveItem: (index: number) => void;
+    /** Reports the compact card's height so the screen can pad its lists. */
+    onCompactHeight?: (height: number) => void;
 }
 
 export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
@@ -28,6 +31,7 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
     onFinish,
     onSaveTemplate,
     onRemoveItem,
+    onCompactHeight,
 }) => {
     const { colors } = useTheme();
     const [expanded, setExpanded] = useState(false);
@@ -72,6 +76,9 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
         { calories: 0, protein: 0, carbs: 0, fats: 0 }
     );
 
+    // Added decimals leave noise like 20.400000000000002
+    (Object.keys(totals) as (keyof typeof totals)[]).forEach(k => { totals[k] = Math.round(totals[k] * 10) / 10; });
+
     const toggleExpanded = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setExpanded(v => !v);
@@ -84,6 +91,23 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
 
     if (items.length === 0) return null;
 
+    const macroLine = (
+        <Text style={styles.macroText}>
+            <Text style={{ color: colors.nutrition.protein }}>P {totals.protein}g</Text>
+            <Text style={{ color: colors.nutrition.carbs }}>{'   '}C {totals.carbs}g</Text>
+            <Text style={{ color: colors.nutrition.fats }}>{'   '}F {totals.fats}g</Text>
+        </Text>
+    );
+
+    const logButton = (
+        <TouchableOpacity style={[styles.doneBtn, { backgroundColor: colors.accent.primary }]} onPress={handleFinish}>
+            <Text style={[styles.doneBtnText, { color: colors.text.inverse }]} numberOfLines={1}>
+                {mealName.trim() ? `Log "${mealName.trim()}"` : 'Log items'}
+            </Text>
+            <Ionicons name="checkmark" size={20} color={colors.text.inverse} />
+        </TouchableOpacity>
+    );
+
     // ── Expanded sheet ──────────────────────────────────────────────
     if (expanded) {
         return (
@@ -91,19 +115,23 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
                 <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={toggleExpanded} />
                 <View style={[styles.container, styles.expandedContainer, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                     <View style={styles.expandedHeader}>
-                        <Text style={[styles.expandedTitle, { color: colors.text.primary }]}>Review Meal</Text>
-                        <TouchableOpacity onPress={toggleExpanded}>
-                            <Ionicons name="chevron-down" size={24} color={colors.text.secondary} />
+                        <Text style={[styles.expandedTitle, { color: colors.text.primary }]}>Review meal</Text>
+                        <TouchableOpacity
+                            onPress={toggleExpanded}
+                            style={[styles.iconBtn, { backgroundColor: colors.background.elevated }]}
+                            accessibilityLabel="Collapse review"
+                        >
+                            <Ionicons name="chevron-down" size={22} color={colors.text.secondary} />
                         </TouchableOpacity>
                     </View>
 
                     <View style={[styles.nameField, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}>
-                        <Ionicons name="restaurant-outline" size={16} color={colors.accent.primary} />
+                        <Ionicons name="restaurant-outline" size={18} color={colors.tint.accentText} />
                         <TextInput
                             value={mealName}
                             onChangeText={setMealName}
                             placeholder="Meal name (e.g. Lunch)"
-                            placeholderTextColor={colors.text.disabled}
+                            placeholderTextColor={colors.text.tertiary}
                             style={[styles.nameInput, { color: colors.text.primary }]}
                             returnKeyType="done"
                         />
@@ -111,46 +139,41 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
 
                     <ScrollView style={styles.itemList} showsVerticalScrollIndicator={false}>
                         {items.map((item, idx) => (
-                            <View key={idx} style={[styles.itemRow, { borderBottomColor: colors.border.secondary }]}>
+                            <View key={idx} style={[styles.itemRow, { borderBottomColor: colors.border.primary }]}>
                                 <View style={{ flex: 1 }}>
                                     <Text style={[styles.itemName, { color: colors.text.primary }]}>{item.foodName}</Text>
                                     <Text style={[styles.itemSub, { color: colors.text.tertiary }]}>
-                                        {item.quantity}{item.unit} · {item.calories} kcal
+                                        {item.amountLabel ?? `${item.quantity}${item.unit}`} · {item.calories} kcal
                                     </Text>
                                 </View>
-                                <TouchableOpacity onPress={() => onRemoveItem(idx)}>
-                                    <Ionicons name="trash-outline" size={20} color={colors.status?.error ?? '#EF4444'} />
+                                <TouchableOpacity
+                                    onPress={() => onRemoveItem(idx)}
+                                    style={[styles.iconBtn, { backgroundColor: colors.tint.redBg }]}
+                                    accessibilityLabel={`Remove ${item.foodName}`}
+                                >
+                                    <Ionicons name="trash-outline" size={18} color={colors.tint.redText} />
                                 </TouchableOpacity>
                             </View>
                         ))}
 
                         <View style={styles.summaryBox}>
-                            <View style={styles.summaryMain}>
-                                <Text style={[styles.totalLabel, { color: colors.text.secondary }]}>TOTAL ENERGY</Text>
-                                <Text style={[styles.totalVal, { color: colors.nutrition?.calories ?? '#F59E0B' }]}>
-                                    {totals.calories} kcal
-                                </Text>
-                            </View>
-                            <Text style={[styles.macroText, { color: colors.text.tertiary }]}>
-                                P: {totals.protein}g · C: {totals.carbs}g · F: {totals.fats}g
+                            <Text style={[styles.totalLabel, { color: colors.text.tertiary }]}>Total energy</Text>
+                            <Text style={[styles.totalVal, { color: colors.text.primary }]}>
+                                {totals.calories} kcal
                             </Text>
+                            {macroLine}
                         </View>
 
                         <TouchableOpacity
-                            style={[styles.templateBtn, { borderColor: colors.accent.primary }]}
+                            style={[styles.templateBtn, { backgroundColor: colors.tint.accentBg }]}
                             onPress={onSaveTemplate}
                         >
-                            <Ionicons name="star-outline" size={18} color={colors.accent.primary} />
-                            <Text style={[styles.templateText, { color: colors.accent.primary }]}>Save as Template</Text>
+                            <Ionicons name="star-outline" size={18} color={colors.tint.accentText} />
+                            <Text style={[styles.templateText, { color: colors.tint.accentText }]}>Save as template</Text>
                         </TouchableOpacity>
                     </ScrollView>
 
-                    <TouchableOpacity style={[styles.doneBtn, { backgroundColor: colors.accent.primary }]} onPress={handleFinish}>
-                        <Text style={[styles.doneBtnText, { color: colors.text.inverse }]}>
-                            {mealName.trim() ? `Log "${mealName.trim()}"` : 'Log Items'}
-                        </Text>
-                        <Ionicons name="checkmark" size={20} color={colors.text.inverse} />
-                    </TouchableOpacity>
+                    {logButton}
                 </View>
             </View>
         );
@@ -158,41 +181,43 @@ export const FloatingReviewCard: React.FC<FloatingReviewCardProps> = ({
 
     // ── Compact card (floats above keyboard) ────────────────────────
     return (
-        <Animated.View style={[styles.wrapper, { bottom: bottomAnim }]}>
+        <Animated.View
+            style={[styles.wrapper, { bottom: bottomAnim }]}
+            onLayout={e => onCompactHeight?.(e.nativeEvent.layout.height)}
+        >
             <View style={[styles.container, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                <View style={styles.compactRow}>
+                    <View style={[styles.badge, { backgroundColor: colors.tint.accentBg }]}>
+                        <Text style={[styles.badgeText, { color: colors.tint.accentText }]}>{items.length}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.compactText, { color: colors.text.primary }]}>
+                            {totals.calories} kcal
+                        </Text>
+                        {macroLine}
+                    </View>
+                    <TouchableOpacity
+                        style={[styles.viewBtn, { backgroundColor: colors.background.elevated }]}
+                        onPress={toggleExpanded}
+                    >
+                        <Text style={[styles.viewBtnText, { color: colors.tint.accentText }]}>Review</Text>
+                    </TouchableOpacity>
+                </View>
+
                 {/* Inline meal name input */}
-                <View style={[styles.compactNameRow, { borderBottomColor: colors.border.secondary }]}>
-                    <Ionicons name="restaurant-outline" size={14} color={colors.accent.primary} />
+                <View style={[styles.compactNameRow, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}>
+                    <Ionicons name="restaurant-outline" size={16} color={colors.tint.accentText} />
                     <TextInput
                         value={mealName}
                         onChangeText={setMealName}
                         placeholder="Name this meal…"
-                        placeholderTextColor={colors.text.disabled}
+                        placeholderTextColor={colors.text.tertiary}
                         style={[styles.compactNameInput, { color: colors.text.primary }]}
                         returnKeyType="done"
                     />
                 </View>
 
-                <View style={styles.compactRow}>
-                    <View style={styles.compactInfo}>
-                        <View style={[styles.badge, { backgroundColor: colors.accent.primary }]}>
-                            <Text style={styles.badgeText}>{items.length}</Text>
-                        </View>
-                        <Text style={[styles.compactText, { color: colors.text.primary }]}>
-                            {totals.calories} kcal
-                        </Text>
-                    </View>
-                    <TouchableOpacity style={styles.viewBtn} onPress={toggleExpanded}>
-                        <Text style={[styles.viewBtnText, { color: colors.accent.primary }]}>Review</Text>
-                    </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity style={[styles.doneBtn, { backgroundColor: colors.accent.primary }]} onPress={handleFinish}>
-                    <Text style={[styles.doneBtnText, { color: colors.text.inverse }]}>
-                        {mealName.trim() ? `Log "${mealName.trim()}"` : 'Log Items'}
-                    </Text>
-                    <Ionicons name="checkmark" size={20} color={colors.text.inverse} />
-                </TouchableOpacity>
+                {logButton}
             </View>
         </Animated.View>
     );
@@ -213,22 +238,19 @@ const styles = StyleSheet.create({
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.6)',
     },
     container: {
-        borderRadius: 24,
+        borderRadius: 26,
         borderWidth: 1,
-        padding: 12,
-        elevation: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
+        padding: 14,
     },
     expandedContainer: {
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
+        borderRadius: 0,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
         padding: 20,
+        paddingBottom: 32,
         maxHeight: '85%',
     },
     expandedHeader: {
@@ -238,21 +260,31 @@ const styles = StyleSheet.create({
         marginBottom: 14,
     },
     expandedTitle: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: 'bold',
+        lineHeight: 26,
+    },
+    iconBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     nameField: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        borderRadius: 12,
+        height: 50,
+        borderRadius: 16,
         borderWidth: 1,
         paddingHorizontal: 14,
-        paddingVertical: 10,
-        marginBottom: 16,
+        marginBottom: 8,
     },
     nameInput: {
         flex: 1,
+        height: '100%',
+        paddingVertical: 0,
         fontSize: 15,
         fontWeight: '600',
     },
@@ -260,72 +292,67 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 8,
-        borderBottomWidth: 1,
-        marginBottom: 4,
+        height: 44,
+        borderRadius: 16,
+        borderWidth: 1,
+        paddingHorizontal: 14,
+        marginVertical: 10,
     },
     compactNameInput: {
         flex: 1,
-        fontSize: 13,
+        height: '100%',
+        paddingVertical: 0,
+        fontSize: 14,
         fontWeight: '600',
     },
     compactRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 8,
-        paddingBottom: 10,
-    },
-    compactInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
+        gap: 12,
     },
     badge: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
+        minWidth: 44,
+        height: 44,
+        paddingHorizontal: 8,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    badgeText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
-    compactText: { fontSize: 15, fontWeight: 'bold' },
-    viewBtn: { paddingVertical: 4, paddingHorizontal: 10 },
-    viewBtnText: { fontSize: 13, fontWeight: 'bold' },
-    itemList: { maxHeight: 280 },
+    badgeText: { fontFamily: fonts.heading, fontSize: 18 },
+    compactText: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
+    viewBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22 },
+    viewBtnText: { fontSize: 14, fontWeight: '700' },
+    itemList: { maxHeight: 360, marginBottom: 14 },
     itemRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 12,
+        paddingVertical: 10,
         borderBottomWidth: 1,
         gap: 10,
     },
-    itemName: { fontSize: 14, fontWeight: '600' },
+    itemName: { fontSize: 15, fontWeight: '600' },
     itemSub: { fontSize: 12, marginTop: 2 },
-    summaryBox: { marginTop: 18, marginBottom: 18, alignItems: 'center', gap: 4 },
-    summaryMain: { alignItems: 'center' },
-    totalLabel: { fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
-    totalVal: { fontSize: 24, fontWeight: 'bold' },
-    macroText: { fontSize: 13 },
+    summaryBox: { marginVertical: 16, alignItems: 'center' },
+    totalLabel: { fontSize: 13 },
+    totalVal: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34 },
+    macroText: { fontSize: 12, fontWeight: '600' },
     templateBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        paddingVertical: 12,
-        borderRadius: 14,
-        borderWidth: 1,
-        marginBottom: 20,
+        height: 48,
+        borderRadius: 24,
     },
-    templateText: { fontSize: 14, fontWeight: 'bold' },
+    templateText: { fontSize: 14, fontWeight: '700' },
     doneBtn: {
-        height: 54,
-        borderRadius: 18,
+        height: 50,
+        borderRadius: 25,
+        paddingHorizontal: 18,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
     },
-    doneBtnText: { fontSize: 16, fontWeight: 'bold' },
+    doneBtnText: { flexShrink: 1, fontSize: 16, fontWeight: '700' },
 });

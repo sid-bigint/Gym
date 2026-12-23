@@ -45,6 +45,7 @@ export interface Exercise {
     name: string;
     muscleGroup: string;
     type: string;
+    target?: string;
     instructions?: string[];
     images?: string[];
     isCustom: boolean;
@@ -78,6 +79,7 @@ export interface WorkoutLog {
     volume?: number;   // total volume (enriched)
     exercises?: string[]; // exercise names (enriched)
     setsCount?: number;   // total sets (enriched)
+    notes?: string;
     sets: WorkoutSet[];
 }
 

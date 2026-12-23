@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
 import { SavedMeal, SavedMealItem } from '../../services/savedMealsService';
 
 interface EditSavedMealModalProps {
@@ -58,50 +59,60 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
         <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
             <View style={styles.overlay}>
                 <View style={[styles.content, { backgroundColor: colors.background.primary }]}>
-                    <View style={styles.header}>
-                        <Text style={[styles.title, { color: colors.text.primary }]}>Edit Template</Text>
-                        <TouchableOpacity onPress={onClose}>
-                            <Ionicons name="close" size={24} color={colors.text.primary} />
+                    <View style={[styles.header, { borderBottomColor: colors.border.primary }]}>
+                        <Text style={[styles.title, { color: colors.text.primary }]}>Edit template</Text>
+                        <TouchableOpacity
+                            onPress={onClose}
+                            style={[styles.closeBtn, { backgroundColor: colors.background.elevated }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close"
+                        >
+                            <Ionicons name="close" size={20} color={colors.text.primary} />
                         </TouchableOpacity>
                     </View>
 
                     <ScrollView style={styles.body}>
-                        <Text style={[styles.label, { color: colors.text.secondary }]}>Template Name</Text>
+                        <Text style={[styles.label, { color: colors.text.secondary }]}>Template name</Text>
                         <TextInput
                             style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                             value={name}
                             onChangeText={setName}
                         />
 
-                        <View style={[styles.summaryCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                            <Text style={[styles.summaryTitle, { color: colors.text.primary }]}>Total Macros</Text>
+                        <View style={[styles.summaryCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                            <Text style={[styles.summaryTitle, { color: colors.text.primary }]}>Total macros</Text>
                             <View style={styles.summaryGrid}>
                                 <View style={styles.summaryItem}>
-                                    <Text style={[styles.summaryVal, { color: colors.nutrition.calories }]}>{Math.round(totals.calories)}</Text>
+                                    <Text style={[styles.summaryVal, { color: colors.text.primary }]}>{Math.round(totals.calories)}</Text>
                                     <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>kcal</Text>
                                 </View>
                                 <View style={styles.summaryItem}>
-                                    <Text style={[styles.summaryVal, { color: colors.nutrition.protein }]}>{totals.protein.toFixed(1)}g</Text>
-                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Prot</Text>
+                                    <Text style={[styles.summaryVal, { color: colors.tint.accentText }]}>{totals.protein.toFixed(1)}g</Text>
+                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Protein</Text>
                                 </View>
                                 <View style={styles.summaryItem}>
-                                    <Text style={[styles.summaryVal, { color: colors.nutrition.carbs }]}>{totals.carbs.toFixed(1)}g</Text>
-                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Carb</Text>
+                                    <Text style={[styles.summaryVal, { color: colors.tint.orangeText }]}>{totals.carbs.toFixed(1)}g</Text>
+                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Carbs</Text>
                                 </View>
                                 <View style={styles.summaryItem}>
-                                    <Text style={[styles.summaryVal, { color: colors.nutrition.fats }]}>{totals.fats.toFixed(1)}g</Text>
-                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Fat</Text>
+                                    <Text style={[styles.summaryVal, { color: colors.tint.blueText }]}>{totals.fats.toFixed(1)}g</Text>
+                                    <Text style={[styles.summaryLab, { color: colors.text.tertiary }]}>Fats</Text>
                                 </View>
                             </View>
                         </View>
 
                         <Text style={[styles.label, { color: colors.text.secondary, marginTop: 24 }]}>Ingredients</Text>
                         {items.map((item, idx) => (
-                            <View key={idx} style={[styles.itemCard, { backgroundColor: colors.background.elevated, borderColor: colors.border.secondary }]}>
+                            <View key={idx} style={[styles.itemCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                 <View style={styles.itemHeader}>
                                     <Text style={[styles.itemName, { color: colors.text.primary }]} numberOfLines={1}>{item.name}</Text>
-                                    <TouchableOpacity onPress={() => handleRemoveItem(idx)}>
-                                        <Ionicons name="trash-outline" size={18} color={colors.accent.warning} />
+                                    <TouchableOpacity
+                                        onPress={() => handleRemoveItem(idx)}
+                                        style={styles.removeBtn}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Remove ${item.name}`}
+                                    >
+                                        <Ionicons name="trash-outline" size={18} color={colors.tint.redText} />
                                     </TouchableOpacity>
                                 </View>
                                 <View style={styles.itemDetails}>
@@ -122,12 +133,12 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
                         ))}
                     </ScrollView>
 
-                    <View style={styles.footer}>
+                    <View style={[styles.footer, { borderTopColor: colors.border.primary }]}>
                         <TouchableOpacity 
                             style={[styles.saveBtn, { backgroundColor: colors.accent.primary }]}
                             onPress={() => onSave(meal.id, name, items)}
                         >
-                            <Text style={[styles.saveBtnText, { color: colors.text.inverse }]}>Update Template</Text>
+                            <Text style={[styles.saveBtnText, { color: colors.text.inverse }]}>Update template</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -137,28 +148,30 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
 };
 
 const styles = StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    content: { borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '90%' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.1)' },
-    title: { fontSize: 20, fontWeight: 'bold' },
+    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+    content: { borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '90%' },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1 },
+    title: { fontFamily: fonts.heading, fontSize: 20 },
     body: { padding: 20 },
-    label: { fontSize: 13, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase' },
-    input: { height: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 16, marginBottom: 16, fontSize: 16 },
-    summaryCard: { padding: 16, borderRadius: 16, borderWidth: 1 },
-    summaryTitle: { fontSize: 14, fontWeight: 'bold', marginBottom: 12 },
+    label: { fontSize: 13, fontWeight: '600', marginBottom: 8 },
+    input: { height: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, marginBottom: 16, fontSize: 16 },
+    summaryCard: { padding: 16, borderRadius: 22, borderWidth: 1 },
+    summaryTitle: { fontFamily: fonts.heading, fontSize: 17, marginBottom: 12 },
     summaryGrid: { flexDirection: 'row', justifyContent: 'space-between' },
     summaryItem: { alignItems: 'center' },
-    summaryVal: { fontSize: 18, fontWeight: 'bold' },
-    summaryLab: { fontSize: 11, marginTop: 2 },
-    itemCard: { padding: 16, borderRadius: 16, borderWidth: 1, marginBottom: 12 },
-    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    summaryVal: { fontFamily: fonts.heading, fontSize: 18 },
+    summaryLab: { fontSize: 12, marginTop: 2 },
+    itemCard: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14, borderRadius: 22, borderWidth: 1, marginBottom: 12 },
+    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
     itemName: { fontSize: 15, fontWeight: '600', flex: 1, marginRight: 12 },
     itemDetails: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     qtyBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    qtyInput: { fontSize: 16, fontWeight: 'bold', borderBottomWidth: 1, minWidth: 40, textAlign: 'center' },
+    qtyInput: { fontSize: 16, fontWeight: '700', borderBottomWidth: 1, minWidth: 48, textAlign: 'center' },
     qtyUnit: { fontSize: 14 },
     itemMacros: { fontSize: 12 },
-    footer: { padding: 20, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-    saveBtn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-    saveBtnText: { fontSize: 16, fontWeight: 'bold' }
+    footer: { padding: 20, borderTopWidth: 1 },
+    saveBtn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+    saveBtnText: { fontSize: 16, fontWeight: '700' },
+    closeBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    removeBtn: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
 });

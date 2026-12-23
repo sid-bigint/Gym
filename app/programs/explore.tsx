@@ -1,20 +1,30 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Image, Platform, TextInput, Modal, Animated } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Platform, TextInput, Modal, Animated } from 'react-native';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useTheme } from '../../src/store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
-import { spacing, borderRadius, shadows } from '../../src/constants/theme';
+import { fonts, spacing, modalTopPadding } from '../../src/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
 
-const { width } = Dimensions.get('window');
+// Rough muscle-group guess for program exercises that aren't in the built-in library.
+const guessMuscleGroup = (name: string): string => {
+    const n = name.toLowerCase();
+    if (/squat|lunge|leg|calf|glute|hip|clam|jump|step|box|hamstring|adduct|ankle|knee/.test(n)) return 'Legs';
+    if (/plank|crunch|sit|twist|wiper|hollow|bird|superman|dragon|wheel|l-sit|woodchop|pallof|cat /.test(n)) return 'Core';
+    if (/press|dip|push|fly|chest/.test(n)) return 'Chest';
+    if (/row|pull|face|lat|back/.test(n)) return 'Back';
+    if (/curl|tricep|bicep|wrist|pinch|carry/.test(n)) return 'Arms';
+    if (/shoulder|raise|delt|rotation/.test(n)) return 'Shoulders';
+    return 'Cardio/Full Body';
+};
 
 
 
 export default function ExploreRoutinesScreen() {
     const { colors } = useTheme();
-    const { exercises, routines, loadExercises, createRoutine } = useWorkoutStore();
+    const { exercises, routines, loadExercises, createRoutine, addExercise } = useWorkoutStore();
     const [selectedType, setSelectedType] = useState('All');
     const [selectedLevel, setSelectedLevel] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
@@ -77,14 +87,22 @@ export default function ExploreRoutinesScreen() {
                     continue;
                 }
 
-                const routineExercises = routineTemplate.exercises.map(te => {
-                    const ex = exercises.find(e => e.name.toLowerCase() === te.name.toLowerCase());
-                    return {
-                        exerciseId: ex ? ex.id : null,
-                        sets: te.sets,
-                        reps: te.reps
-                    };
-                }).filter(re => re.exerciseId !== null) as { exerciseId: number; sets: number; reps: number }[];
+                const routineExercises: { exerciseId: number; sets: number; reps: number }[] = [];
+                for (const te of routineTemplate.exercises) {
+                    // Look in the live store each time so exercises created earlier in this loop are found.
+                    let ex = useWorkoutStore.getState().exercises.find(e => e.name.toLowerCase() === te.name.toLowerCase());
+                    if (!ex) {
+                        // Not in the built-in library: create it as a custom exercise instead of dropping it.
+                        ex = await addExercise({
+                            name: te.name,
+                            muscleGroup: guessMuscleGroup(te.name),
+                            type: 'Other',
+                            instructions: [],
+                            images: [],
+                        });
+                    }
+                    routineExercises.push({ exerciseId: ex.id, sets: te.sets, reps: te.reps });
+                }
 
                 if (routineExercises.length > 0) {
                     await createRoutine(routineTemplate.name, routineExercises, bundle.id);
@@ -131,26 +149,29 @@ export default function ExploreRoutinesScreen() {
         <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
             <Stack.Screen options={{
                 headerShown: true,
-                headerTitle: 'Explore Programs',
+                headerTitle: 'Explore programs',
                 headerLargeTitle: true,
                 headerBlurEffect: 'regular',
                 headerTransparent: false,
                 headerStyle: { backgroundColor: colors.background.primary },
-                headerTitleStyle: { color: colors.text.primary, fontWeight: '800' },
+                headerShadowVisible: false,
+                headerTintColor: colors.text.primary,
+                headerTitleStyle: { color: colors.text.primary, fontFamily: fonts.heading },
+                headerLargeTitleStyle: { color: colors.text.primary, fontFamily: fonts.heading },
             }} />
 
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Search Bar - Hevy Style */}
+                {/* Search Bar */}
                 <View style={styles.searchContainer}>
                     <View style={[styles.searchBar, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
-                        <Ionicons name="search" size={18} color={colors.text.tertiary} />
+                        <Ionicons name="search" size={20} color={colors.text.tertiary} />
                         <TextInput
                             style={{
                                 flex: 1,
-                                marginLeft: 8,
+                                marginLeft: 10,
                                 color: colors.text.primary,
                                 fontSize: 15,
                             }}
@@ -162,10 +183,8 @@ export default function ExploreRoutinesScreen() {
                     </View>
                 </View>
 
-
-
                 {/* Filter Chips */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={{ paddingRight: 40 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterContent}>
                     {types.map(type => (
                         <TouchableOpacity
                             key={type}
@@ -174,13 +193,13 @@ export default function ExploreRoutinesScreen() {
                                 styles.chip,
                                 {
                                     backgroundColor: selectedType === type ? colors.accent.primary : colors.background.card,
-                                    borderColor: colors.border.primary
+                                    borderColor: selectedType === type ? colors.accent.primary : colors.border.primary
                                 }
                             ]}
                         >
                             <Text style={[
                                 styles.chipText,
-                                { color: selectedType === type ? 'white' : colors.text.secondary }
+                                { color: selectedType === type ? colors.text.inverse : colors.text.secondary }
                             ]}>
                                 {type}
                             </Text>
@@ -189,7 +208,7 @@ export default function ExploreRoutinesScreen() {
                 </ScrollView>
 
                 {/* Difficulty Filter Chips */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={{ paddingRight: 40 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterContent}>
                     {levels.map(lvl => (
                         <TouchableOpacity
                             key={lvl}
@@ -197,14 +216,14 @@ export default function ExploreRoutinesScreen() {
                             style={[
                                 styles.chip,
                                 {
-                                    backgroundColor: selectedLevel === lvl ? colors.accent.secondary : colors.background.card,
-                                    borderColor: colors.border.primary
+                                    backgroundColor: selectedLevel === lvl ? colors.accent.primary : colors.background.card,
+                                    borderColor: selectedLevel === lvl ? colors.accent.primary : colors.border.primary
                                 }
                             ]}
                         >
                             <Text style={[
                                 styles.chipText,
-                                { color: selectedLevel === lvl ? 'white' : colors.text.secondary }
+                                { color: selectedLevel === lvl ? colors.text.inverse : colors.text.secondary }
                             ]}>
                                 {lvl}
                             </Text>
@@ -213,11 +232,11 @@ export default function ExploreRoutinesScreen() {
                 </ScrollView>
 
                 <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Official Programs</Text>
+                    <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Official programs</Text>
                     <Text style={[styles.sectionSubtitle, { color: colors.text.tertiary }]}>Curated by experts for maximum results</Text>
                 </View>
 
-                {/* Bundle Cards - Hevy Style */}
+                {/* Bundle Cards */}
                 <View style={styles.cardsContainer}>
                     {filteredBundles.map(bundle => (
                         <View
@@ -226,15 +245,15 @@ export default function ExploreRoutinesScreen() {
                         >
                             <View style={styles.cardInfo}>
                                 <View style={styles.cardHeaderRow}>
-                                    <View>
+                                    <View style={{ flex: 1 }}>
                                         <Text style={[styles.hevyTemplateName, { color: colors.text.primary }]}>{bundle.name}</Text>
                                         <View style={styles.metaRow}>
-                                            <Text style={[styles.metaText, { color: colors.text.tertiary }]}>{bundle.level} • {bundle.routines.length} Workouts</Text>
+                                            <Text style={[styles.metaText, { color: colors.text.tertiary }]}>{bundle.level} • {bundle.routines.length} workouts</Text>
                                         </View>
                                     </View>
-                                    <View style={[styles.officialBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                                        <Ionicons name="shield-checkmark" size={14} color={colors.accent.primary} />
-                                        <Text style={[styles.officialText, { color: colors.accent.primary }]}>OFFICIAL</Text>
+                                    <View style={[styles.officialBadge, { backgroundColor: colors.tint.accentBg }]}>
+                                        <Ionicons name="shield-checkmark" size={14} color={colors.tint.accentText} />
+                                        <Text style={[styles.officialText, { color: colors.tint.accentText }]}>Official</Text>
                                     </View>
                                 </View>
 
@@ -244,13 +263,13 @@ export default function ExploreRoutinesScreen() {
 
                                 <View style={styles.muscleTagContainer}>
                                     {bundle.muscles.map(muscle => (
-                                        <View key={muscle} style={[styles.muscleTag, { backgroundColor: colors.background.primary }]}>
+                                        <View key={muscle} style={[styles.muscleTag, { backgroundColor: colors.background.elevated }]}>
                                             <Text style={[styles.muscleTagText, { color: colors.text.secondary }]}>{muscle}</Text>
                                         </View>
                                     ))}
                                 </View>
 
-                                <View style={styles.divider} />
+                                <View style={[styles.divider, { backgroundColor: colors.border.primary }]} />
 
                                 <View style={styles.programPreview}>
                                     {bundle.routines.map((r, idx) => (
@@ -262,18 +281,17 @@ export default function ExploreRoutinesScreen() {
                                 </View>
 
                                 <TouchableOpacity
-                                    style={[styles.hevyApplyButton, { backgroundColor: colors.accent.primary + '20' }]}
+                                    style={[styles.hevyApplyButton, { backgroundColor: colors.tint.accentBg }]}
                                     onPress={() => setSelectedBundle(bundle)}
                                 >
-                                    <Text style={[styles.hevyApplyButtonText, { color: colors.accent.primary }]}>View Details</Text>
-                                    <Ionicons name="arrow-forward" size={18} color={colors.accent.primary} />
+                                    <Text style={[styles.hevyApplyButtonText, { color: colors.tint.accentText }]}>View details</Text>
+                                    <Ionicons name="arrow-forward" size={18} color={colors.tint.accentText} />
                                 </TouchableOpacity>
                             </View>
                         </View>
                     ))}
                 </View>
 
-                <View style={{ height: 100 }} />
                 <View style={{ height: 100 }} />
             </ScrollView>
 
@@ -293,8 +311,8 @@ export default function ExploreRoutinesScreen() {
                             transform: [{ scale: modalScale }]
                         }
                     ]}>
-                        <View style={[styles.modalIconContainer, { backgroundColor: colors.accent.primary + '20' }]}>
-                            <Ionicons name="checkmark-circle" size={48} color={colors.accent.primary} />
+                        <View style={[styles.modalIconContainer, { backgroundColor: colors.tint.accentBg }]}>
+                            <Ionicons name="checkmark-circle" size={44} color={colors.tint.accentText} />
                         </View>
 
                         <Text style={[styles.modalTitle, { color: colors.text.primary }]}>Success!</Text>
@@ -304,17 +322,17 @@ export default function ExploreRoutinesScreen() {
 
                         <View style={styles.modalButtons}>
                             <TouchableOpacity
-                                style={[styles.modalButtonSecondary, { borderColor: colors.border.primary }]}
+                                style={[styles.modalButtonSecondary, { backgroundColor: colors.background.elevated }]}
                                 onPress={() => handleCloseModal(false)}
                             >
-                                <Text style={[styles.modalButtonTextSecondary, { color: colors.text.primary }]}>Keep Exploring</Text>
+                                <Text style={[styles.modalButtonTextSecondary, { color: colors.text.primary }]}>Keep exploring</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 style={[styles.modalButtonPrimary, { backgroundColor: colors.accent.primary }]}
                                 onPress={() => handleCloseModal(true)}
                             >
-                                <Text style={styles.modalButtonTextPrimary}>View Routines</Text>
+                                <Text style={[styles.modalButtonTextPrimary, { color: colors.text.inverse }]}>View routines</Text>
                             </TouchableOpacity>
                         </View>
                     </Animated.View>
@@ -333,16 +351,17 @@ export default function ExploreRoutinesScreen() {
                         {/* Header with Close Button */}
                         <View style={{
                             position: 'absolute',
-                            top: Platform.OS === 'ios' ? 12 : 20,
+                            top: modalTopPadding,
                             right: 20,
                             zIndex: 10,
                         }}>
                             <TouchableOpacity
                                 onPress={() => setSelectedBundle(null)}
+                                accessibilityLabel="Close"
                                 style={{
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: 18,
+                                    width: 44,
+                                    height: 44,
+                                    borderRadius: 22,
                                     backgroundColor: 'rgba(0,0,0,0.5)',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -352,9 +371,9 @@ export default function ExploreRoutinesScreen() {
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+                        <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
                             {/* Hero Section */}
-                            <View style={styles.heroContainer}>
+                            <View style={[styles.heroContainer, { backgroundColor: colors.background.elevated }]}>
                                 {/* Background Image if available */}
                                 {(selectedBundle as any).image && (
                                     <Image
@@ -364,44 +383,35 @@ export default function ExploreRoutinesScreen() {
                                     />
                                 )}
 
-                                {(() => {
-                                    // Determine colors safely
-                                    const hasImage = !!(selectedBundle as any).image;
-                                    const gradientColors = (hasImage
-                                        ? ['transparent', 'rgba(0,0,0,0.9)']
-                                        : selectedBundle.gradient) as unknown as readonly [string, string, ...string[]];
-
-                                    return (
-                                        <LinearGradient
-                                            colors={gradientColors}
-                                            style={styles.heroGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 0, y: 1 }}
-                                        >
-                                            <View style={styles.heroContent}>
-                                                <View style={[styles.levelBadge, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-                                                    <Text style={styles.levelText}>{selectedBundle.level}</Text>
-                                                </View>
-                                                <Text style={styles.heroTitle}>{selectedBundle.name}</Text>
-                                                <Text style={styles.heroType}>{selectedBundle.type} Series</Text>
-                                            </View>
-                                        </LinearGradient>
-                                    );
-                                })()}
+                                {/* Dark overlay keeps the white text readable on any photo */}
+                                <LinearGradient
+                                    colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.9)']}
+                                    style={styles.heroGradient}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 0, y: 1 }}
+                                >
+                                    <View style={styles.heroContent}>
+                                        <View style={[styles.levelBadge, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                                            <Text style={styles.levelText}>{selectedBundle.level}</Text>
+                                        </View>
+                                        <Text style={styles.heroTitle}>{selectedBundle.name}</Text>
+                                        <Text style={styles.heroType}>{selectedBundle.type} series</Text>
+                                    </View>
+                                </LinearGradient>
                             </View>
 
-                            <View style={styles.contentContainer}>
+                            <View style={[styles.contentContainer, { backgroundColor: colors.background.primary }]}>
                                 {/* Stats Row */}
                                 <View style={[styles.statsRow, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                     <View style={styles.statItem}>
                                         <Ionicons name="calendar-outline" size={20} color={colors.text.tertiary} />
-                                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{selectedBundle.routines.length} Days</Text>
+                                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{selectedBundle.routines.length} days</Text>
                                     </View>
                                     <View style={[styles.dividerVertical, { backgroundColor: colors.border.primary }]} />
                                     <View style={styles.statItem}>
                                         <Ionicons name="barbell-outline" size={20} color={colors.text.tertiary} />
                                         <Text style={[styles.statValue, { color: colors.text.primary }]}>
-                                            {selectedBundle.routines.reduce((acc, r) => acc + r.exercises.length, 0)} Ex
+                                            {selectedBundle.routines.reduce((acc, r) => acc + r.exercises.length, 0)} exercises
                                         </Text>
                                     </View>
                                     <View style={[styles.dividerVertical, { backgroundColor: colors.border.primary }]} />
@@ -413,7 +423,7 @@ export default function ExploreRoutinesScreen() {
 
                                 {/* Description */}
                                 <View style={styles.section}>
-                                    <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>About</Text>
+                                    <Text style={[styles.detailHeading, { color: colors.text.primary }]}>About</Text>
                                     <Text style={[styles.descriptionText, { color: colors.text.secondary }]}>
                                         {selectedBundle.description}
                                     </Text>
@@ -421,13 +431,13 @@ export default function ExploreRoutinesScreen() {
 
                                 {/* Routine Breakdown */}
                                 <View style={styles.section}>
-                                    <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Schedule</Text>
+                                    <Text style={[styles.detailHeading, { color: colors.text.primary }]}>Schedule</Text>
                                     <View style={{ gap: 12 }}>
                                         {selectedBundle.routines.map((routine, index) => (
                                             <View key={index} style={[styles.routineCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                                 <View style={styles.routineHeader}>
-                                                    <View style={[styles.dayBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                                                        <Text style={[styles.dayText, { color: colors.accent.primary }]}>Day {index + 1}</Text>
+                                                    <View style={[styles.dayBadge, { backgroundColor: colors.tint.accentBg }]}>
+                                                        <Text style={[styles.dayText, { color: colors.tint.accentText }]}>Day {index + 1}</Text>
                                                     </View>
                                                     <Text style={[styles.routineName, { color: colors.text.primary }]}>{routine.name}</Text>
                                                 </View>
@@ -440,18 +450,17 @@ export default function ExploreRoutinesScreen() {
                                                             <View key={i} style={{
                                                                 flexDirection: 'row',
                                                                 alignItems: 'center',
-                                                                backgroundColor: colors.background.primary,
-                                                                padding: 8,
-                                                                borderRadius: 12,
-                                                                borderWidth: 1,
-                                                                borderColor: colors.border.secondary
+                                                                backgroundColor: colors.background.elevated,
+                                                                padding: 10,
+                                                                borderRadius: 18
                                                             }}>
                                                                 {/* Exercise Image */}
                                                                 <View style={{
                                                                     width: 48,
                                                                     height: 48,
-                                                                    borderRadius: 8,
-                                                                    backgroundColor: colors.background.elevated,
+                                                                    borderRadius: 14,
+                                                                    // Exercise pictures have a white background, so they sit on a white tile
+                                                                    backgroundColor: fullExercise?.images?.[0] ? '#FFFFFF' : colors.tint.blueBg,
                                                                     marginRight: 12,
                                                                     overflow: 'hidden',
                                                                     justifyContent: 'center',
@@ -461,24 +470,24 @@ export default function ExploreRoutinesScreen() {
                                                                         <Image
                                                                             source={{ uri: fullExercise.images[0] }}
                                                                             style={{ width: '100%', height: '100%' }}
-                                                                            resizeMode="cover"
+                                                                            resizeMode="contain"
                                                                         />
                                                                     ) : (
-                                                                        <Ionicons name="barbell" size={20} color={colors.text.tertiary} />
+                                                                        <Ionicons name="barbell" size={20} color={colors.tint.blueText} />
                                                                     )}
                                                                 </View>
 
                                                                 {/* Exercise Info */}
                                                                 <View style={{ flex: 1 }}>
                                                                     <Text style={{
-                                                                        fontSize: 14,
+                                                                        fontSize: 15,
                                                                         fontWeight: '600',
                                                                         color: colors.text.primary,
                                                                         marginBottom: 2
                                                                     }}>
                                                                         {ex.name}
                                                                     </Text>
-                                                                    <Text style={{ fontSize: 12, color: colors.text.secondary }}>
+                                                                    <Text style={{ fontSize: 13, color: colors.text.tertiary }}>
                                                                         {ex.sets} sets × {ex.reps} reps
                                                                     </Text>
                                                                 </View>
@@ -496,7 +505,7 @@ export default function ExploreRoutinesScreen() {
                         {/* Bottom Action Bar */}
                         <View style={[styles.actionBar, { backgroundColor: colors.background.card, borderTopColor: colors.border.primary }]}>
                             <View style={{ flex: 1 }}>
-                                <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Add Program</Text>
+                                <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Add program</Text>
                                 <Text style={[styles.actionSubtitle, { color: colors.text.tertiary }]}>{selectedBundle.routines.length} routines</Text>
                             </View>
                             <TouchableOpacity
@@ -506,8 +515,8 @@ export default function ExploreRoutinesScreen() {
                                     setSelectedBundle(null);
                                 }}
                             >
-                                <Text style={styles.addButtonText}>Add to Library</Text>
-                                <Ionicons name="add" size={20} color="white" />
+                                <Text style={[styles.addButtonText, { color: colors.text.inverse }]}>Add to library</Text>
+                                <Ionicons name="add" size={20} color={colors.text.inverse} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -526,120 +535,120 @@ const styles = StyleSheet.create({
     },
     searchContainer: {
         paddingHorizontal: spacing.xl,
-        marginBottom: spacing.lg,
+        marginBottom: 14,
     },
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 12,
-        height: 44,
-        borderRadius: 12,
+        paddingHorizontal: 16,
+        height: 50,
+        borderRadius: 18,
         borderWidth: 1,
     },
     filterScroll: {
-        paddingLeft: spacing.xl,
-        marginBottom: spacing.xl,
+        flexGrow: 0,
+        marginBottom: 10,
+    },
+    filterContent: {
+        paddingHorizontal: spacing.xl,
+        gap: 8,
     },
     chip: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 10,
-        marginRight: 8,
+        minHeight: 44,
+        paddingHorizontal: 18,
+        borderRadius: 22,
         borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     chipText: {
-        fontWeight: '700',
-        fontSize: 13,
+        fontWeight: '600',
+        fontSize: 14,
     },
     sectionHeader: {
         paddingHorizontal: spacing.xl,
+        marginTop: 10,
         marginBottom: spacing.md,
     },
     sectionTitle: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: '800',
-        marginBottom: 2,
+        lineHeight: 26,
     },
     sectionSubtitle: {
         fontSize: 13,
-        fontWeight: '500',
+        marginTop: 2,
     },
     cardsContainer: {
         paddingHorizontal: spacing.xl,
-        gap: 16,
+        gap: 14,
     },
     hevyCard: {
-        borderRadius: 20,
+        borderRadius: 24,
         borderWidth: 1,
         overflow: 'hidden',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 1,
     },
     cardInfo: {
-        padding: 20,
+        padding: 18,
     },
     cardHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 12,
+        gap: 12,
+        marginBottom: 10,
     },
     hevyTemplateName: {
-        fontSize: 18,
-        fontWeight: '800',
-        marginBottom: 4,
+        fontFamily: fonts.heading,
+        fontSize: 19,
+        lineHeight: 24,
+        marginBottom: 2,
     },
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     metaText: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 13,
     },
     officialBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
         gap: 4,
     },
     officialText: {
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 0.5,
+        fontSize: 11,
+        fontWeight: '700',
     },
     hevyDescription: {
         fontSize: 14,
-        lineHeight: 22,
-        marginBottom: 16,
+        lineHeight: 21,
+        marginBottom: 14,
     },
     muscleTagContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 6,
-        marginBottom: 16,
+        marginBottom: 14,
     },
     muscleTag: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 999,
     },
     muscleTagText: {
-        fontSize: 11,
-        fontWeight: '700',
+        fontSize: 12,
+        fontWeight: '600',
     },
     divider: {
         height: 1,
-        backgroundColor: 'rgba(0,0,0,0.05)',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     programPreview: {
-        marginBottom: 20,
+        marginBottom: 16,
         gap: 8,
     },
     previewItem: {
@@ -648,6 +657,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     previewText: {
+        flex: 1,
         fontSize: 13,
         fontWeight: '500',
     },
@@ -656,12 +666,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         height: 48,
-        borderRadius: 12,
+        borderRadius: 24,
         gap: 8,
     },
     hevyApplyButtonText: {
-        color: 'white',
-        fontWeight: '800',
+        fontWeight: '700',
         fontSize: 15,
     },
     // Modal Styles
@@ -674,33 +683,25 @@ const styles = StyleSheet.create({
     },
     modalContainer: {
         width: '100%',
-        maxWidth: 340,
-        borderRadius: 24,
+        maxWidth: 360,
+        borderRadius: 28,
         padding: 24,
         alignItems: 'center',
         borderWidth: 1,
-        // Shadow
-        shadowColor: "#000",
-        shadowOffset: {
-            width: 0,
-            height: 10,
-        },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-        elevation: 10,
     },
     modalIconContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
+        width: 76,
+        height: 76,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 16,
     },
     modalTitle: {
+        fontFamily: fonts.heading,
         fontSize: 24,
-        fontWeight: '800',
-        marginBottom: 8,
+        lineHeight: 30,
+        marginBottom: 6,
     },
     modalMessage: {
         fontSize: 15,
@@ -711,133 +712,134 @@ const styles = StyleSheet.create({
     modalButtons: {
         flexDirection: 'row',
         width: '100%',
-        gap: 12,
+        gap: 10,
     },
     modalButtonSecondary: {
         flex: 1,
         height: 48,
-        borderRadius: 12,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
     },
     modalButtonPrimary: {
         flex: 1,
         height: 48,
-        borderRadius: 12,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
     },
     modalButtonTextSecondary: {
-        fontWeight: '700',
+        fontWeight: '600',
         fontSize: 15,
     },
     modalButtonTextPrimary: {
         fontWeight: '700',
         fontSize: 15,
-        color: 'white',
     },
     // Pop-up Details Styles
     heroContainer: {
-        height: 250,
+        height: 280,
         width: '100%',
     },
     heroGradient: {
         flex: 1,
         padding: spacing.xl,
+        paddingBottom: 48, // clears the rounded content sheet that overlaps the photo
         justifyContent: 'flex-end',
     },
     heroContent: {
-        gap: 6,
+        gap: 4,
     },
     levelBadge: {
         alignSelf: 'flex-start',
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 100,
+        borderRadius: 999,
         marginBottom: 4,
     },
     levelText: {
         color: 'white',
         fontWeight: '700',
         fontSize: 12,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
     },
     heroTitle: {
         color: 'white',
-        fontSize: 28,
-        fontWeight: '800',
-        lineHeight: 34,
-        textShadowColor: 'rgba(0,0,0,0.3)',
-        textShadowOffset: { width: 0, height: 2 },
-        textShadowRadius: 10,
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
     },
     heroType: {
         color: 'rgba(255,255,255,0.9)',
         fontSize: 15,
-        fontWeight: '600',
+        fontWeight: '500',
     },
     contentContainer: {
         padding: spacing.xl,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        marginTop: -24,
-        backgroundColor: 'transparent',
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        marginTop: -28,
         gap: 24,
     },
     statsRow: {
         flexDirection: 'row',
-        padding: 16,
-        borderRadius: 16,
+        paddingVertical: 16,
+        paddingHorizontal: 8,
+        borderRadius: 24,
         borderWidth: 1,
         justifyContent: 'space-between',
         alignItems: 'center',
     },
     statItem: {
         alignItems: 'center',
-        gap: 4,
+        gap: 6,
         flex: 1,
     },
     dividerVertical: {
         width: 1,
-        height: 30,
+        height: 32,
     },
     statValue: {
-        fontSize: 16,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 15,
+        textAlign: 'center',
     },
     section: {
         gap: 12,
     },
+    detailHeading: {
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        lineHeight: 26,
+    },
     descriptionText: {
         fontSize: 15,
-        lineHeight: 24,
+        lineHeight: 23,
     },
     routineCard: {
         padding: 16,
-        borderRadius: 16,
+        borderRadius: 24,
         borderWidth: 1,
     },
     routineHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        marginBottom: 8,
     },
     dayBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
+        minHeight: 40,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     dayText: {
-        fontWeight: '800',
-        fontSize: 11,
-        textTransform: 'uppercase',
+        fontFamily: fonts.heading,
+        fontSize: 13,
     },
     routineName: {
-        fontSize: 15,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        lineHeight: 22,
         flex: 1,
     },
     actionBar: {
@@ -845,7 +847,8 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
         right: 0,
-        padding: 20,
+        paddingHorizontal: 20,
+        paddingTop: 14,
         paddingBottom: Platform.OS === 'ios' ? 34 : 20,
         borderTopWidth: 1,
         flexDirection: 'row',
@@ -853,22 +856,22 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     actionTitle: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 17,
     },
     actionSubtitle: {
-        fontSize: 12,
+        fontSize: 13,
     },
     addButton: {
-        paddingHorizontal: 24,
-        paddingVertical: 14,
-        borderRadius: 16,
+        height: 52,
+        paddingHorizontal: 22,
+        borderRadius: 26,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 8,
     },
     addButtonText: {
-        color: 'white',
         fontWeight: '700',
         fontSize: 16,
     }

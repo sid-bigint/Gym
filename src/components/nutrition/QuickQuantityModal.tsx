@@ -3,6 +3,7 @@ import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView 
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
 import { RecentFood } from '../../store/useNutritionStore';
 import { getMealTypeByTime } from '../../utils/nutritionUtils';
 
@@ -62,61 +63,61 @@ export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible,
             <View style={styles.overlay}>
                 <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
                 <View style={[styles.content, { backgroundColor: colors.background.card, borderColor: colors.border.primary, borderWidth: 1 }]}>
-                    <View style={styles.indicator} />
+                    <View style={[styles.indicator, { backgroundColor: colors.border.primary }]} />
                     <View style={styles.header}>
                         <View style={{ flex: 1 }}>
                             <Text style={[styles.foodName, { color: colors.text.primary }]}>{food.name}</Text>
                             <Text style={[styles.foodMeta, { color: colors.text.tertiary }]}>
-                                {food.calories} kcal <Text style={{ fontSize: 10, opacity: 0.6 }}>/ 100g</Text>
+                                {food.calories} kcal / 100g
                             </Text>
                         </View>
-                        <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                            <Ionicons name="close" size={20} color={colors.text.tertiary} />
+                        <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.background.elevated }]} accessibilityRole="button" accessibilityLabel="Close">
+                            <Ionicons name="close" size={20} color={colors.text.primary} />
                         </TouchableOpacity>
                     </View>
 
                     <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-                        <View style={[styles.previewRow, { backgroundColor: colors.background.secondary }]}>
+                        <View style={[styles.previewRow, { backgroundColor: colors.background.elevated }]}>
                             <View style={styles.previewItem}>
-                                <Text style={[styles.previewValue, { color: colors.nutrition.calories }]}>{preview.calories}</Text>
-                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>KCAL</Text>
+                                <Text style={[styles.previewValue, { color: colors.text.primary }]}>{preview.calories}</Text>
+                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>kcal</Text>
                             </View>
-                            <View style={styles.previewDivider} />
+                            <View style={[styles.previewDivider, { backgroundColor: colors.border.primary }]} />
                             <View style={styles.previewItem}>
-                                <Text style={[styles.previewValue, { color: colors.nutrition.protein }]}>{preview.protein}g</Text>
-                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>PRO</Text>
+                                <Text style={[styles.previewValue, { color: colors.tint.accentText }]}>{preview.protein}g</Text>
+                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>Protein</Text>
                             </View>
-                            <View style={styles.previewDivider} />
+                            <View style={[styles.previewDivider, { backgroundColor: colors.border.primary }]} />
                             <View style={styles.previewItem}>
-                                <Text style={[styles.previewValue, { color: colors.nutrition.carbs }]}>{preview.carbs}g</Text>
-                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>CARB</Text>
+                                <Text style={[styles.previewValue, { color: colors.tint.orangeText }]}>{preview.carbs}g</Text>
+                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>Carbs</Text>
                             </View>
-                            <View style={styles.previewDivider} />
+                            <View style={[styles.previewDivider, { backgroundColor: colors.border.primary }]} />
                             <View style={styles.previewItem}>
-                                <Text style={[styles.previewValue, { color: colors.nutrition.fats }]}>{preview.fats}g</Text>
-                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>FAT</Text>
+                                <Text style={[styles.previewValue, { color: colors.tint.blueText }]}>{preview.fats}g</Text>
+                                <Text style={[styles.previewLabel, { color: colors.text.tertiary }]}>Fats</Text>
                             </View>
                         </View>
 
                         <View style={styles.unitToggleRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text.secondary }]}>QUANTITY</Text>
-                            <View style={[styles.toggleContainer, { backgroundColor: colors.background.secondary }]}>
+                            <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Quantity</Text>
+                            <View style={[styles.toggleContainer, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                 <TouchableOpacity 
                                     onPress={() => { setUnit('grams'); setActivePreset(null); }}
-                                    style={[styles.toggleBtn, unit === 'grams' && { backgroundColor: colors.background.card, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }]}
+                                    style={[styles.toggleBtn, unit === 'grams' && { backgroundColor: colors.background.elevated }]}
                                 >
-                                    <Text style={[styles.toggleBtnText, { color: unit === 'grams' ? colors.accent.primary : colors.text.tertiary, fontWeight: unit === 'grams' ? 'bold' : 'normal' }]}>GRAMS</Text>
+                                    <Text style={[styles.toggleBtnText, { color: unit === 'grams' ? colors.tint.accentText : colors.text.tertiary }]}>Grams</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity 
                                     onPress={() => { setUnit('servings'); setActivePreset(null); }}
-                                    style={[styles.toggleBtn, unit === 'servings' && { backgroundColor: colors.background.card, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }]}
+                                    style={[styles.toggleBtn, unit === 'servings' && { backgroundColor: colors.background.elevated }]}
                                 >
-                                    <Text style={[styles.toggleBtnText, { color: unit === 'servings' ? colors.accent.primary : colors.text.tertiary, fontWeight: unit === 'servings' ? 'bold' : 'normal' }]}>NOS</Text>
+                                    <Text style={[styles.toggleBtnText, { color: unit === 'servings' ? colors.tint.accentText : colors.text.tertiary }]}>Nos</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
 
-                        <View style={[styles.inputWrapper, { backgroundColor: colors.background.secondary, borderColor: colors.border.secondary }]}>
+                        <View style={[styles.inputWrapper, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}>
                             <TextInput
                                 style={[styles.input, { color: colors.text.primary }]}
                                 value={quantity}
@@ -135,21 +136,21 @@ export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible,
                                         onPress={() => handlePresetPress(p.value, idx)}
                                         style={[
                                             styles.presetBtn, 
-                                            { backgroundColor: colors.background.secondary, borderColor: colors.border.secondary },
-                                            activePreset === idx && { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary + '10' }
+                                            { backgroundColor: colors.background.card, borderColor: colors.border.primary },
+                                            activePreset === idx && { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary }
                                         ]}
                                     >
-                                        <Text style={[styles.presetText, { color: colors.text.primary }, activePreset === idx && { color: colors.accent.primary, fontWeight: 'bold' }]}>{p.label}</Text>
+                                        <Text style={[styles.presetText, { color: colors.text.primary }, activePreset === idx && { color: colors.text.inverse }]}>{p.label}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </ScrollView>
                         )}
 
                         <View style={styles.mealHeaderRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text.secondary }]}>MEAL TYPE</Text>
-                            <View style={[styles.autoBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                                <Ionicons name="sparkles" size={10} color={colors.accent.primary} />
-                                <Text style={[styles.autoText, { color: colors.accent.primary }]}>AUTO</Text>
+                            <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Meal type</Text>
+                            <View style={[styles.autoBadge, { backgroundColor: colors.tint.accentBg }]}>
+                                <Ionicons name="sparkles" size={12} color={colors.tint.accentText} />
+                                <Text style={[styles.autoText, { color: colors.tint.accentText }]}>Auto</Text>
                             </View>
                         </View>
                         <View style={styles.mealGrid}>
@@ -159,14 +160,14 @@ export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible,
                                     onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMealType(type as any); }}
                                     style={[
                                         styles.mealBtn, 
-                                        { backgroundColor: colors.background.secondary, borderColor: colors.border.secondary },
-                                        mealType === type && { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary + '08' }
+                                        { backgroundColor: colors.background.card, borderColor: colors.border.primary },
+                                        mealType === type && { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary }
                                     ]}
                                 >
                                     <Text style={[
                                         styles.mealBtnText, 
-                                        { color: colors.text.tertiary },
-                                        mealType === type && { color: colors.accent.primary, fontWeight: 'bold' }
+                                        { color: colors.text.secondary },
+                                        mealType === type && { color: colors.text.inverse }
                                     ]}>
                                         {type.charAt(0).toUpperCase() + type.slice(1)}
                                     </Text>
@@ -195,189 +196,60 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'flex-end',
     },
-    content: {
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingBottom: 40,
-        maxHeight: '85%',
-        elevation: 25,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -10 },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-    },
-    indicator: {
-        width: 40,
-        height: 5,
-        backgroundColor: 'rgba(0,0,0,0.1)',
-        borderRadius: 3,
-        alignSelf: 'center',
-        marginTop: 12,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: 24,
-        paddingBottom: 16,
-    },
-    foodName: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        letterSpacing: -0.5,
-    },
+    content: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: 40, maxHeight: '85%' },
+    indicator: { width: 40, height: 5, borderRadius: 3, alignSelf: 'center', marginTop: 12 },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 20, paddingBottom: 16 },
+    foodName: { fontFamily: fonts.heading, fontSize: 20 },
     foodMeta: {
         fontSize: 13,
         marginTop: 4,
         fontWeight: '500',
     },
-    closeBtn: {
-        backgroundColor: 'rgba(0,0,0,0.05)',
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    body: {
-        paddingHorizontal: 24,
-    },
-    previewRow: {
-        flexDirection: 'row',
-        padding: 20,
-        borderRadius: 24,
-        marginBottom: 24,
-        alignItems: 'center',
-    },
+    closeBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    body: { paddingHorizontal: 20 },
+    previewRow: { flexDirection: 'row', paddingVertical: 16, paddingHorizontal: 8, borderRadius: 22, marginBottom: 20, alignItems: 'center' },
     previewItem: {
         flex: 1,
         alignItems: 'center',
     },
-    previewValue: {
-        fontSize: 18,
-        fontWeight: 'bold',
-    },
-    previewLabel: {
-        fontSize: 8,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-        marginTop: 4,
-    },
-    previewDivider: {
-        width: 1,
-        height: '40%',
-        backgroundColor: 'rgba(0,0,0,0.06)',
-    },
+    previewValue: { fontFamily: fonts.heading, fontSize: 18 },
+    previewLabel: { fontSize: 12, marginTop: 2 },
+    previewDivider: { width: 1, height: '60%' },
     unitToggleRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 16,
     },
-    sectionTitle: {
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 1,
-    },
-    toggleContainer: {
-        flexDirection: 'row',
-        borderRadius: 10,
-        padding: 2,
-    },
-    toggleBtn: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 8,
-    },
-    toggleBtnText: {
-        fontSize: 10,
-    },
-    inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1.5,
-        borderRadius: 16,
-        paddingHorizontal: 20,
-        height: 60,
-        marginBottom: 16,
-    },
-    input: {
-        flex: 1,
-        fontSize: 24,
-        fontWeight: 'bold',
-    },
-    inputUnit: {
-        fontSize: 14,
-        fontWeight: '600',
-        opacity: 0.5,
-    },
-    presetScroll: {
-        marginBottom: 24,
-    },
+    sectionTitle: { fontFamily: fonts.heading, fontSize: 17 },
+    toggleContainer: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, padding: 4 },
+    toggleBtn: { paddingHorizontal: 16, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    toggleBtnText: { fontSize: 13, fontWeight: '600' },
+    inputWrapper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 18, paddingHorizontal: 20, height: 60, marginBottom: 16 },
+    input: { flex: 1, fontFamily: fonts.heading, fontSize: 24 },
+    inputUnit: { fontSize: 14, fontWeight: '600' },
+    presetScroll: { marginBottom: 20 },
     presetContent: {
         gap: 8,
         paddingRight: 24,
     },
-    presetBtn: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 12,
-        borderWidth: 1.5,
-    },
-    presetText: {
-        fontSize: 13,
-    },
+    presetBtn: { paddingHorizontal: 16, height: 44, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    presetText: { fontSize: 14, fontWeight: '600' },
     mealHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 12,
     },
-    autoBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        gap: 4,
-    },
-    autoText: {
-        fontSize: 9,
-        fontWeight: 'bold',
-    },
+    autoBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, gap: 4 },
+    autoText: { fontSize: 12, fontWeight: '600' },
     mealGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 8,
     },
-    mealBtn: {
-        flex: 1,
-        minWidth: '45%',
-        paddingVertical: 12,
-        alignItems: 'center',
-        borderRadius: 12,
-        borderWidth: 1.5,
-    },
-    mealBtnText: {
-        fontSize: 13,
-    },
-    addBtn: {
-        height: 56,
-        borderRadius: 18,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 12,
-        marginTop: 32,
-        marginBottom: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    addBtnText: {
-        fontSize: 17,
-        fontWeight: 'bold',
-    }
+    mealBtn: { flex: 1, minWidth: '45%', height: 46, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    mealBtnText: { fontSize: 14, fontWeight: '600' },
+    addBtn: { height: 54, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, marginBottom: 20 },
+    addBtnText: { fontSize: 16, fontWeight: '700' },
 });

@@ -3,6 +3,10 @@ import { getDatabase } from '../db/database';
 import { format } from 'date-fns';
 import { CloudSyncService } from '../services/cloudSyncService';
 import { SavedMeal, SavedMealItem, getSavedMeals, addSavedMeal } from '../services/savedMealsService';
+import { getUserCustomFoods } from '../services/customFoodsService';
+import { buildFoodLibrary } from '../utils/foodLibrary';
+import { refreshWidget } from '../widgets/WidgetTaskHandler';
+import { Ingredient, ingredientFromLog, totalsOf } from '../utils/recipe';
 
 export interface NutritionLog {
     id: number;
@@ -39,15 +43,7 @@ export interface RecentFood {
 }
 
 function calcTotals(logs: NutritionLog[]) {
-    return logs.reduce(
-        (acc, l) => ({
-            calories: acc.calories + (l.calories || 0),
-            protein: acc.protein + (l.protein || 0),
-            carbs: acc.carbs + (l.carbs || 0),
-            fats: acc.fats + (l.fats || 0),
-        }),
-        { calories: 0, protein: 0, carbs: 0, fats: 0 }
-    );
+    return totalsOf(logs);
 }
 
 interface NutritionState {
@@ -83,7 +79,8 @@ interface NutritionState {
 
     // Saved Meals Actions
     loadSavedMeals: () => Promise<void>;
-    saveMealFromLogs: (name: string, logs: NutritionLog[]) => Promise<void>;
+    /** Turns diary entries back into ingredients, ready for the meal builder. */
+    ingredientsFromLogs: (logs: NutritionLog[]) => Promise<Ingredient[]>;
     logSavedMeal: (meal: SavedMeal, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => Promise<void>;
     updateSavedMeal: (id: number, name: string, items: SavedMealItem[]) => Promise<void>;
     deleteSavedMeal: (id: number) => Promise<void>;
@@ -175,6 +172,7 @@ export const useNutritionStore = create<NutritionState>((set, get) => ({
             const totals = calcTotals(allLogs);
 
             set({ logs: allLogs, mealSessions, ungroupedLogs, totals });
+            refreshWidget();
             await get().loadRecentFoods();
             await get().loadSavedMeals();
             await get().loadWater();
@@ -261,6 +259,7 @@ export const useNutritionStore = create<NutritionState>((set, get) => ({
             // Recompute totals
             const remaining = get().logs;
             set({ totals: calcTotals(remaining) });
+            refreshWidget();
             CloudSyncService.scheduleBackup('meal-session-deleted');
         } catch (e) {
             set(snapshot);
@@ -425,27 +424,16 @@ export const useNutritionStore = create<NutritionState>((set, get) => ({
         }
     },
 
-    saveMealFromLogs: async (name, logs) => {
-        try {
-            const { useUserStore } = require('./useUserStore');
-            const userId = useUserStore.getState().user?.id;
-            if (!userId) return;
-
-            const items = logs.map(l => ({
-                id: String(l.id),
-                name: l.foodName,
-                grams: 100,
-                calories: l.calories,
-                protein: l.protein,
-                carbs: l.carbs,
-                fats: l.fats,
-            }));
-
-            await addSavedMeal(userId as any, name, items);
-            await get().loadSavedMeals();
-        } catch (e) {
-            console.error("Failed to save meal from logs", e);
-        }
+    ingredientsFromLogs: async (logs) => {
+        const { useUserStore } = require('./useUserStore');
+        const userId = useUserStore.getState().user?.id;
+        const customFoods = userId ? await getUserCustomFoods(userId) : [];
+        const foods = new Map(buildFoodLibrary(customFoods).map(f => [f.name, f]));
+        return logs.map(l => ingredientFromLog(
+            { id: String(l.id), calories: l.calories, protein: l.protein, carbs: l.carbs, fats: l.fats },
+            l.foodName,
+            foods.get(l.foodName)
+        ));
     },
 
     logSavedMeal: async (meal, mealType) => {

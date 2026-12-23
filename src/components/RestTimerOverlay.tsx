@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { useTheme } from '../store/useTheme';
-import { Ionicons } from '@expo/vector-icons';
-import { spacing, borderRadius, shadows } from '../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts } from '../constants/theme';
 
 interface RestTimerOverlayProps {
     visible: boolean;
@@ -11,10 +11,10 @@ interface RestTimerOverlayProps {
     onAddSeconds: (seconds: number) => void;
 }
 
-const { width } = Dimensions.get('window');
-
+// Sits in the normal layout flow (the screen's footer), so it never covers the content above it.
 export const RestTimerOverlay = ({ visible, duration, onClose, onAddSeconds }: RestTimerOverlayProps) => {
     const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const [timeLeft, setTimeLeft] = useState(duration);
     const progressAnim = useRef(new Animated.Value(1)).current;
     const isVisibleRef = useRef(false);
@@ -72,14 +72,39 @@ export const RestTimerOverlay = ({ visible, duration, onClose, onAddSeconds }: R
     };
 
     return (
-        <View style={styles.container}>
-            <View style={[styles.card, { backgroundColor: colors.background.elevated }]}>
-                <View style={[styles.progressBg, { backgroundColor: colors.background.secondary }]}>
+        <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) + 8 }]}>
+            <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                <View style={styles.content}>
+                    <View style={styles.left}>
+                        <Text style={[styles.label, { color: colors.tint.orangeText }]}>REST</Text>
+                        <Text style={[styles.timer, { color: colors.text.primary }]}>{formatTime(timeLeft)}</Text>
+                    </View>
+
+                    <TouchableOpacity
+                        style={[styles.btn, { backgroundColor: colors.background.elevated }]}
+                        onPress={() => onAddSeconds(30)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Add 30 seconds of rest"
+                    >
+                        <Text style={[styles.btnText, { color: colors.text.primary }]}>+30s</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.btn, { backgroundColor: colors.accent.warning }]}
+                        onPress={onClose}
+                        accessibilityRole="button"
+                        accessibilityLabel="Skip rest"
+                    >
+                        <Text style={[styles.btnText, { color: colors.tint.onAccent }]}>Skip</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={[styles.progressBg, { backgroundColor: colors.border.primary }]}>
                     <Animated.View
                         style={[
                             styles.progressFill,
                             {
-                                backgroundColor: colors.accent.primary + '30',
+                                backgroundColor: colors.accent.warning,
                                 width: progressAnim.interpolate({
                                     inputRange: [0, 1],
                                     outputRange: ['0%', '100%']
@@ -88,30 +113,6 @@ export const RestTimerOverlay = ({ visible, duration, onClose, onAddSeconds }: R
                         ]}
                     />
                 </View>
-
-                <View style={styles.content}>
-                    <View style={styles.left}>
-                        <Text style={[styles.label, { color: colors.text.secondary }]}>REST</Text>
-                        <Text style={[styles.timer, { color: colors.text.primary }]}>{formatTime(timeLeft)}</Text>
-                    </View>
-
-                    <View style={styles.controls}>
-                        <TouchableOpacity
-                            style={[styles.btn, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
-                            onPress={() => onAddSeconds(30)}
-                        >
-                            <Text style={[styles.btnText, { color: colors.text.primary }]}>+30s</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.skipBtn, { backgroundColor: colors.accent.primary }]}
-                            onPress={onClose}
-                        >
-                            <Text style={[styles.skipText, { color: colors.text.inverse }]}>Skip</Text>
-                            <Ionicons name="play-skip-forward" size={16} color={colors.text.inverse} />
-                        </TouchableOpacity>
-                    </View>
-                </View>
             </View>
         </View>
     );
@@ -119,80 +120,53 @@ export const RestTimerOverlay = ({ visible, duration, onClose, onAddSeconds }: R
 
 const styles = StyleSheet.create({
     container: {
-        position: 'absolute',
-        bottom: 20,
-        left: 20,
-        right: 20,
-        alignItems: 'center',
-        zIndex: 1000,
+        paddingHorizontal: 14,
+        paddingTop: 8,
     },
     card: {
-        width: '100%',
-        borderRadius: borderRadius.lg,
-        overflow: 'hidden',
-        elevation: 5,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-    },
-    progressBg: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: -1,
-    },
-    progressFill: {
-        height: '100%',
+        borderRadius: 24,
+        borderWidth: 1,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
     },
     content: {
-        padding: spacing.md,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: 10,
     },
     left: {
         flex: 1,
     },
     label: {
-        fontSize: 10,
-        fontWeight: 'bold',
-        letterSpacing: 1,
-        marginBottom: 2,
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 1.1,
     },
     timer: {
-        fontSize: 28,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
         fontVariant: ['tabular-nums'],
     },
-    controls: {
-        flexDirection: 'row',
-        gap: 10,
-    },
     btn: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 8,
-        borderWidth: 1,
+        height: 44,
+        paddingHorizontal: 18,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
     btnText: {
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    skipBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 8,
-        gap: 6,
-    },
-    skipText: {
         fontSize: 14,
-        fontWeight: 'bold',
+        fontWeight: '700',
+    },
+    progressBg: {
+        height: 5,
+        borderRadius: 3,
+        marginTop: 12,
+        overflow: 'hidden',
+    },
+    progressFill: {
+        height: 5,
+        borderRadius: 3,
     },
 });

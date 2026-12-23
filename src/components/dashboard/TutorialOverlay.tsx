@@ -1,12 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-import { spacing } from '../../constants/theme';
+import { borderRadius, fonts } from '../../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-
-const { width: SCREEN_W } = Dimensions.get('window');
 
 export interface TourStepConfig {
   title: string;
@@ -106,7 +103,6 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
   const current = steps[step - 1];
   const isInteractive = !!current.interactive;
-  const isDark = colors.background.primary === '#000000' || colors.background.primary === '#080A0C';
 
   // Determine card position
   const getCardPosition = () => {
@@ -129,7 +125,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           {
             opacity: fadeAnim.interpolate({
               inputRange: [0, 1],
-              outputRange: [0, isInteractive ? 0.3 : 0.5],
+              outputRange: [0, isInteractive ? 0.3 : 0.6],
             }),
           },
         ]}
@@ -157,33 +153,33 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           style={[
             styles.card,
             {
-              backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.primary,
             },
           ]}
         >
           {/* Icon + Title Row */}
           <View style={styles.headerRow}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.accent.primary + '18' }]}>
-              <Ionicons name={current.icon} size={16} color={colors.accent.primary} />
+            <View style={[styles.iconCircle, { backgroundColor: colors.tint.accentBg }]}>
+              <Ionicons name={current.icon} size={20} color={colors.tint.accentText} />
             </View>
             <View style={styles.headerText}>
               <Text style={[styles.title, { color: colors.text.primary }]} numberOfLines={1}>
                 {current.title}
               </Text>
-              <Text style={[styles.stepCounter, { color: colors.text.disabled }]}>
+              <Text style={[styles.stepCounter, { color: colors.text.tertiary }]}>
                 {step}/{steps.length}
               </Text>
             </View>
           </View>
 
           {/* Description */}
-          <Text style={[styles.desc, { color: isDark ? '#ccc' : '#555' }]}>
+          <Text style={[styles.desc, { color: colors.text.secondary }]}>
             {current.description}
           </Text>
 
           {/* Progress Bar */}
-          <View style={[styles.progressTrack, { backgroundColor: isDark ? '#333' : '#E5E5E5' }]}>
+          <View style={[styles.progressTrack, { backgroundColor: colors.border.primary }]}>
             <View
               style={[
                 styles.progressFill,
@@ -197,14 +193,14 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
           {/* Actions */}
           <View style={styles.actions}>
-            <TouchableOpacity onPress={onFinish} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Text style={[styles.skipText, { color: colors.text.disabled }]}>Skip</Text>
+            <TouchableOpacity onPress={onFinish} style={styles.skipBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Text style={[styles.skipText, { color: colors.text.tertiary }]}>Skip</Text>
             </TouchableOpacity>
 
             {isInteractive ? (
-              <View style={[styles.hintBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                <Ionicons name="hand-left" size={13} color={colors.accent.primary} />
-                <Text style={[styles.hintText, { color: colors.accent.primary }]}>
+              <View style={[styles.hintBadge, { backgroundColor: colors.tint.accentBg }]}>
+                <Ionicons name="hand-left" size={16} color={colors.tint.accentText} />
+                <Text style={[styles.hintText, { color: colors.tint.accentText }]}>
                   {current.actionLabel || 'Tap to continue'}
                 </Text>
               </View>
@@ -213,25 +209,22 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
                 {step > 1 && (
                   <TouchableOpacity
                     onPress={handleBack}
-                    style={[styles.backBtn, { borderColor: isDark ? '#444' : '#DDD' }]}
+                    style={[styles.backBtn, { backgroundColor: colors.background.elevated }]}
                   >
-                    <Ionicons name="chevron-back" size={16} color={colors.text.secondary} />
+                    <Ionicons name="chevron-back" size={20} color={colors.text.secondary} />
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity onPress={handleNext} activeOpacity={0.85}>
-                  <LinearGradient
-                    colors={[colors.accent.primary, colors.accent.secondary || colors.accent.primary]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.nextBtn}
-                  >
-                    <Text style={styles.nextText}>
-                      {step === steps.length ? "Done" : 'Next'}
-                    </Text>
-                    {step < steps.length && (
-                      <Ionicons name="chevron-forward" size={14} color="white" />
-                    )}
-                  </LinearGradient>
+                <TouchableOpacity
+                  onPress={handleNext}
+                  activeOpacity={0.85}
+                  style={[styles.nextBtn, { backgroundColor: colors.accent.primary }]}
+                >
+                  <Text style={[styles.nextText, { color: colors.text.inverse }]}>
+                    {step === steps.length ? "Done" : 'Next'}
+                  </Text>
+                  {step < steps.length && (
+                    <Ionicons name="chevron-forward" size={16} color={colors.text.inverse} />
+                  )}
                 </TouchableOpacity>
               </View>
             )}
@@ -258,26 +251,20 @@ const styles = StyleSheet.create({
     right: 16,
   },
   card: {
-    borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderRadius: 24,
+    padding: 16,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 12,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
+    gap: 12,
+    marginBottom: 10,
   },
   iconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -288,37 +275,44 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    lineHeight: 24,
     flex: 1,
   },
   stepCounter: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     marginLeft: 8,
   },
   desc: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 10,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 14,
   },
   progressTrack: {
-    height: 3,
-    borderRadius: 2,
-    marginBottom: 10,
+    height: 6,
+    borderRadius: 3,
+    marginBottom: 12,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 3,
   },
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+  },
+  skipBtn: {
+    minHeight: 44,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
   },
   skipText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   navButtons: {
@@ -327,36 +321,37 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
   nextBtn: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    gap: 4,
+    paddingHorizontal: 20,
+    borderRadius: borderRadius.full,
   },
   nextText: {
-    color: 'white',
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
   },
   hintBadge: {
+    flexShrink: 1,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: borderRadius.full,
   },
   hintText: {
-    fontSize: 12,
-    fontWeight: '700',
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

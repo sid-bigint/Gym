@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, SafeAreaView, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { ExerciseSelector } from './ExerciseSelector';
 import { Exercise } from '../types';
 import { useTheme } from '../store/useTheme';
@@ -22,7 +22,7 @@ export const ExercisePicker = ({ visible, onClose, onSelect, multiSelect, initia
             presentationStyle="pageSheet" // Nice card effect on iOS
             onRequestClose={onClose}
         >
-            <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
+            <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
                 <ExerciseSelector
                     onClose={onClose}
                     onSelect={onSelect}

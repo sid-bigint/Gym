@@ -24,10 +24,10 @@ const getEffectiveColorScheme = (mode: ThemeMode, systemScheme: ColorSchemeName)
 export const useTheme = create<ThemeState>()(
     persist(
         (set, get) => ({
-            mode: 'system', // Default to system settings
-            themeType: 'blue', // Default to Blue instead of Purple
-            colorScheme: 'light', // Initial placeholder
-            colors: getThemeColors('light', 'blue'), // Initial placeholder
+            mode: 'dark', // The app is designed dark-first
+            themeType: 'black',
+            colorScheme: 'dark',
+            colors: getThemeColors('dark', 'black'),
 
             setThemeMode: (mode: ThemeMode) => {
                 const systemScheme = Appearance.getColorScheme();
@@ -80,6 +80,13 @@ export const useTheme = create<ThemeState>()(
         {
             name: 'gym-app-theme-storage',
             storage: createJSONStorage(() => AsyncStorage),
+            // v2 = the dark redesign, v4 = the black and white Atheon brand. Each moves everyone over once; later choices are kept.
+            version: 4,
+            migrate: (persisted: any, version: number) => {
+                if (version < 2) return { ...(persisted || {}), mode: 'dark', themeType: 'black' };
+                if (version < 4) return { ...(persisted || {}), themeType: 'black' };
+                return persisted;
+            },
             partialize: (state) => ({ mode: state.mode, themeType: state.themeType } as any),
             onRehydrateStorage: () => (state) => {
                 if (state) {

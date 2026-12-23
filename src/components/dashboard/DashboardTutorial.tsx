@@ -1,51 +1,49 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-import { spacing, borderRadius, shadows } from '../../constants/theme';
-import { LinearGradient } from 'expo-linear-gradient';
+import { spacing, borderRadius, fonts } from '../../constants/theme';
 
-const { width } = Dimensions.get('window');
 const TUTORIAL_KEY = '@has_seen_dashboard_tutorial';
 
 interface TutorialStep {
   title: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  color: string;
+  tone: 'accent' | 'orange' | 'blue' | 'purple';
 }
 
 const TUTORIAL_STEPS: TutorialStep[] = [
   {
-    title: 'Welcome to your Dashboard!',
+    title: 'Welcome to your home screen',
     description: 'This is your central hub for fitness. Let\'s take a quick tour of what you can do here.',
     icon: 'home',
-    color: '#3B82F6', // Blue
+    tone: 'accent',
   },
   {
-    title: 'Track Your Nutrition',
+    title: 'Track your nutrition',
     description: 'Monitor your daily calories and macros (protein, carbs, fats) at a glance.',
     icon: 'restaurant',
-    color: '#EC4899', // Pink
+    tone: 'orange',
   },
   {
-    title: 'Muscle Visualizer',
+    title: 'Muscle visualizer',
     description: 'See which muscles are recovered and which need rest with the interactive body map.',
     icon: 'body',
-    color: '#8B5CF6', // Purple
+    tone: 'purple',
   },
   {
-    title: 'Live Workouts & History',
+    title: 'Live workouts and history',
     description: 'Resume active sessions instantly and review your past lifting progress.',
     icon: 'barbell',
-    color: '#22C55E', // Green
+    tone: 'accent',
   },
   {
-    title: 'Log Your Weight',
+    title: 'Log your weight',
     description: 'Keep your body measurements up to date easily with the quick weight monitor.',
     icon: 'speedometer',
-    color: '#F59E0B', // Amber
+    tone: 'blue',
   },
 ];
 
@@ -99,7 +97,7 @@ export const DashboardTutorial = () => {
       onRequestClose={finishTutorial}
     >
       <View style={styles.overlay}>
-        <View style={[styles.card, { backgroundColor: colors.background.primary }]}>
+        <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
           {/* Progress Indicator */}
           <View style={styles.progressContainer}>
             {TUTORIAL_STEPS.map((_, index) => (
@@ -115,12 +113,9 @@ export const DashboardTutorial = () => {
           </View>
 
           {/* Icon Area */}
-          <LinearGradient
-            colors={[step.color, step.color + '80']}
-            style={styles.iconContainer}
-          >
-            <Ionicons name={step.icon} size={64} color="white" />
-          </LinearGradient>
+          <View style={[styles.iconContainer, { backgroundColor: colors.tint[`${step.tone}Bg` as const] }]}>
+            <Ionicons name={step.icon} size={44} color={colors.tint[`${step.tone}Text` as const]} />
+          </View>
 
           {/* Text Content */}
           <Text style={[styles.title, { color: colors.text.primary }]}>
@@ -143,11 +138,11 @@ export const DashboardTutorial = () => {
               style={[styles.nextButton, { backgroundColor: colors.accent.primary }]}
               onPress={handleNext}
             >
-              <Text style={styles.nextText}>
-                {currentStep === TUTORIAL_STEPS.length - 1 ? 'Get Started' : 'Next'}
+              <Text style={[styles.nextText, { color: colors.text.inverse }]}>
+                {currentStep === TUTORIAL_STEPS.length - 1 ? 'Get started' : 'Next'}
               </Text>
               {currentStep < TUTORIAL_STEPS.length - 1 && (
-                <Ionicons name="arrow-forward" size={20} color="white" />
+                <Ionicons name="arrow-forward" size={18} color={colors.text.inverse} />
               )}
             </TouchableOpacity>
           </View>
@@ -160,7 +155,7 @@ export const DashboardTutorial = () => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
@@ -168,10 +163,10 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 400,
-    borderRadius: 32,
+    borderRadius: 26,
+    borderWidth: 1,
     padding: spacing.xl,
     alignItems: 'center',
-    ...shadows.lg,
   },
   progressContainer: {
     flexDirection: 'row',
@@ -187,24 +182,24 @@ const styles = StyleSheet.create({
     width: 24,
   },
   iconContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 88,
+    height: 88,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.xl,
-    ...shadows.md,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.heading,
+    fontSize: 22,
+    lineHeight: 28,
     textAlign: 'center',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   description: {
-    fontSize: 16,
+    fontSize: 15,
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: spacing.xxl,
   },
   actions: {
@@ -214,24 +209,24 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   skipButton: {
-    padding: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
   },
   skipText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
   },
   nextButton: {
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: 24,
-    ...shadows.sm,
+    paddingHorizontal: spacing.xxl,
+    borderRadius: borderRadius.full,
   },
   nextText: {
-    color: 'white',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
 });

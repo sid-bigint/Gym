@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-    Alert,
     LayoutAnimation,
     Platform,
     StyleSheet,
@@ -12,18 +11,23 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
+import { useAlertStore } from '../../store/useAlertStore';
+import { useNutritionStore } from '../../store/useNutritionStore';
 import type { MealSession, NutritionLog } from '../../store/useNutritionStore';
+import { setMealDraft } from '../../utils/mealDraft';
 
 if (Platform.OS === 'android') {
     UIManager.setLayoutAnimationEnabledExperimental?.(true);
 }
 
-const MEAL_META: Record<string, { icon: string; color: string; label: string }> = {
-    breakfast: { icon: 'sunny-outline',     color: '#F59E0B', label: 'Breakfast' },
-    lunch:     { icon: 'restaurant-outline', color: '#10B981', label: 'Lunch' },
-    dinner:    { icon: 'moon-outline',       color: '#8B5CF6', label: 'Dinner' },
-    snack:     { icon: 'cafe-outline',       color: '#EF4444', label: 'Snack' },
+const MEAL_META: Record<string, { icon: string; tint: 'orange' | 'accent' | 'purple' | 'blue'; label: string }> = {
+    breakfast: { icon: 'sunny-outline',      tint: 'orange', label: 'Breakfast' },
+    lunch:     { icon: 'restaurant-outline', tint: 'accent', label: 'Lunch' },
+    dinner:    { icon: 'moon-outline',       tint: 'purple', label: 'Dinner' },
+    snack:     { icon: 'cafe-outline',       tint: 'blue',   label: 'Snack' },
 };
 
 interface Props {
@@ -50,6 +54,9 @@ export function MealSessionCard({
     const renameInputRef = useRef<TextInput>(null);
 
     const meta = MEAL_META[session.mealType] ?? MEAL_META.snack;
+    const { tint } = colors;
+    const tintBg = tint[`${meta.tint}Bg`];
+    const tintText = tint[`${meta.tint}Text`];
 
     const toggle = () => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -57,9 +64,16 @@ export function MealSessionCard({
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     };
 
+    const saveAsTemplate = async () => {
+        const items = await useNutritionStore.getState().ingredientsFromLogs(session.logs);
+        setMealDraft(session.name, items);
+        router.push('/nutrition/meal-builder' as any);
+    };
+
     const openMenu = () => {
+        const { showAlert } = useAlertStore.getState();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        Alert.alert(session.name, undefined, [
+        showAlert(session.name, 'What do you want to do with this meal?', [
             {
                 text: 'Rename',
                 onPress: () => {
@@ -69,28 +83,15 @@ export function MealSessionCard({
                 },
             },
             {
-                text: 'Save as Template',
-                onPress: () => {
-                    if (Platform.OS === 'ios') {
-                        Alert.prompt('Save Template', 'Enter a name for this template', (name) => {
-                            if (name?.trim()) {
-                                const { saveMealFromLogs } = require('../../store/useNutritionStore').useNutritionStore.getState();
-                                saveMealFromLogs(name.trim(), session.logs);
-                            }
-                        });
-                    } else {
-                        // Android: save with the session name directly
-                        const { saveMealFromLogs } = require('../../store/useNutritionStore').useNutritionStore.getState();
-                        saveMealFromLogs(session.name, session.logs);
-                    }
-                },
+                text: 'Save as template',
+                onPress: saveAsTemplate,
             },
             {
-                text: 'Delete Meal',
+                text: 'Delete meal',
                 style: 'destructive',
                 onPress: () =>
-                    Alert.alert(
-                        'Delete Meal',
+                    showAlert(
+                        'Delete meal?',
                         `Remove "${session.name}" and all ${session.logs.length} item${session.logs.length !== 1 ? 's' : ''} inside it?`,
                         [
                             { text: 'Cancel', style: 'cancel' },
@@ -122,8 +123,8 @@ export function MealSessionCard({
                 activeOpacity={0.75}
             >
                 {/* Type icon */}
-                <View style={[styles.typeIcon, { backgroundColor: meta.color + '22' }]}>
-                    <Ionicons name={meta.icon as any} size={18} color={meta.color} />
+                <View style={[styles.typeIcon, { backgroundColor: tintBg }]}>
+                    <Ionicons name={meta.icon as any} size={20} color={tintText} />
                 </View>
 
                 {/* Name + subtitle */}
@@ -136,7 +137,7 @@ export function MealSessionCard({
                             onBlur={commitRename}
                             onSubmitEditing={commitRename}
                             returnKeyType="done"
-                            style={[styles.renameInput, { color: colors.text.primary, borderColor: meta.color }]}
+                            style={[styles.renameInput, { color: colors.text.primary, borderColor: tintText }]}
                         />
                     ) : (
                         <>
@@ -152,12 +153,12 @@ export function MealSessionCard({
 
                 {/* Kcal + chevron */}
                 <View style={styles.headerRight}>
-                    <Text style={[styles.kcalValue, { color: meta.color }]}>{session.totals.calories}</Text>
+                    <Text style={[styles.kcalValue, { color: colors.text.primary }]}>{session.totals.calories}</Text>
                     <Text style={[styles.kcalUnit, { color: colors.text.tertiary }]}>kcal</Text>
                     <Ionicons
                         name={expanded ? 'chevron-up' : 'chevron-down'}
                         size={16}
-                        color={colors.text.disabled}
+                        color={colors.text.tertiary}
                         style={{ marginLeft: 6 }}
                     />
                 </View>
@@ -166,9 +167,9 @@ export function MealSessionCard({
             {/* ── Collapsed macro strip ── */}
             {!expanded && (
                 <View style={styles.macroStrip}>
-                    <MacroPill label="P" value={session.totals.protein} color={colors.nutrition?.protein ?? '#10B981'} />
-                    <MacroPill label="C" value={session.totals.carbs}   color={colors.nutrition?.carbs   ?? '#F59E0B'} />
-                    <MacroPill label="F" value={session.totals.fats}    color={colors.nutrition?.fats    ?? '#EF4444'} />
+                    <MacroPill label="P" value={session.totals.protein} color={colors.nutrition.protein} bg={`${colors.nutrition.protein}22`} />
+                    <MacroPill label="C" value={session.totals.carbs}   color={colors.nutrition.carbs} bg={`${colors.nutrition.carbs}22`} />
+                    <MacroPill label="F" value={session.totals.fats}    color={colors.nutrition.fats} bg={`${colors.nutrition.fats}22`} />
                 </View>
             )}
 
@@ -198,35 +199,36 @@ export function MealSessionCard({
                                 </Text>
                             </TouchableOpacity>
                             <Text style={[styles.logCal, { color: colors.text.secondary }]}>{log.calories}</Text>
-                            <Text style={[styles.logCalUnit, { color: colors.text.disabled }]}>kcal</Text>
+                            <Text style={[styles.logCalUnit, { color: colors.text.tertiary }]}>kcal</Text>
                             <TouchableOpacity
                                 onPress={() => {
                                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                     onDeleteLog(log.id);
                                 }}
-                                hitSlop={{ top: 8, bottom: 8, left: 12, right: 4 }}
-                                style={{ marginLeft: 10 }}
+                                style={styles.deleteBtn}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Delete ${log.foodName}`}
                             >
-                                <Ionicons name="trash-outline" size={15} color={colors.status?.error ?? '#EF4444'} />
+                                <Ionicons name="trash-outline" size={18} color={tint.redText} />
                             </TouchableOpacity>
                         </View>
                     ))}
 
                     {/* Macro summary */}
-                    <View style={[styles.macroSummary, { backgroundColor: colors.background.elevated }]}>
-                        <MacroPill label="Protein" value={session.totals.protein} color={colors.nutrition?.protein ?? '#10B981'} />
-                        <MacroPill label="Carbs"   value={session.totals.carbs}   color={colors.nutrition?.carbs   ?? '#F59E0B'} />
-                        <MacroPill label="Fats"    value={session.totals.fats}    color={colors.nutrition?.fats    ?? '#EF4444'} />
+                    <View style={styles.macroSummary}>
+                        <MacroPill label="Protein" value={session.totals.protein} color={colors.nutrition.protein} bg={`${colors.nutrition.protein}22`} />
+                        <MacroPill label="Carbs"   value={session.totals.carbs}   color={colors.nutrition.carbs} bg={`${colors.nutrition.carbs}22`} />
+                        <MacroPill label="Fats"    value={session.totals.fats}    color={colors.nutrition.fats} bg={`${colors.nutrition.fats}22`} />
                     </View>
 
                     {/* Add more button */}
                     <TouchableOpacity
-                        style={[styles.addMoreBtn, { borderColor: colors.accent.primary + '55' }]}
+                        style={[styles.addMoreBtn, { backgroundColor: tint.accentBg }]}
                         onPress={() => onAddMore(session.id, session.mealType)}
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="add-circle-outline" size={16} color={colors.accent.primary} />
-                        <Text style={[styles.addMoreText, { color: colors.accent.primary }]}>
+                        <Ionicons name="add-circle-outline" size={18} color={tint.accentText} />
+                        <Text style={[styles.addMoreText, { color: tint.accentText }]}>
                             Add more to this meal
                         </Text>
                     </TouchableOpacity>
@@ -236,9 +238,9 @@ export function MealSessionCard({
     );
 }
 
-function MacroPill({ label, value, color }: { label: string; value: number; color: string }) {
+function MacroPill({ label, value, color, bg }: { label: string; value: number; color: string; bg: string }) {
     return (
-        <View style={[macroStyles.pill, { backgroundColor: color + '18' }]}>
+        <View style={[macroStyles.pill, { backgroundColor: bg }]}>
             <Text style={[macroStyles.label, { color }]}>{label}</Text>
             <Text style={[macroStyles.value, { color }]}>{value}g</Text>
         </View>
@@ -247,56 +249,22 @@ function MacroPill({ label, value, color }: { label: string; value: number; colo
 
 const macroStyles = StyleSheet.create({
     pill:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },
-    label: { fontSize: 11, fontWeight: '700' },
-    value: { fontSize: 12, fontWeight: '800' },
+    label: { fontSize: 12, fontWeight: '600' },
+    value: { fontSize: 12, fontWeight: '700' },
 });
 
 const styles = StyleSheet.create({
-    card: {
-        borderRadius: 20,
-        borderWidth: 1,
-        marginBottom: 12,
-        overflow: 'hidden',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 14,
-        gap: 10,
-    },
-    typeIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-    },
+    card: { borderRadius: 22, borderWidth: 1, marginBottom: 12, overflow: 'hidden' },
+    header: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
+    typeIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
     headerCenter: {
         flex: 1,
     },
-    sessionName: {
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    sessionSub: {
-        fontSize: 11,
-        marginTop: 1,
-    },
-    headerRight: {
-        alignItems: 'flex-end',
-        flexDirection: 'row',
-        gap: 2,
-    },
-    kcalValue: {
-        fontSize: 17,
-        fontWeight: '800',
-    },
-    kcalUnit: {
-        fontSize: 11,
-        alignSelf: 'flex-end',
-        marginBottom: 1,
-    },
+    sessionName: { fontSize: 15, fontWeight: '600' },
+    sessionSub: { fontSize: 12, marginTop: 2 },
+    headerRight: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+    kcalValue: { fontFamily: fonts.heading, fontSize: 18 },
+    kcalUnit: { fontSize: 12 },
     renameInput: {
         fontSize: 15,
         fontWeight: '700',
@@ -314,12 +282,7 @@ const styles = StyleSheet.create({
         height: 1,
         marginHorizontal: 14,
     },
-    logRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-    },
+    logRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 4, paddingVertical: 6 },
     logMain: {
         flex: 1,
         marginRight: 8,
@@ -328,42 +291,14 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
     },
-    logMacros: {
-        fontSize: 11,
-        marginTop: 2,
-    },
+    logMacros: { fontSize: 12, marginTop: 2 },
     logCal: {
         fontSize: 14,
         fontWeight: '700',
     },
-    logCalUnit: {
-        fontSize: 10,
-        marginLeft: 2,
-        alignSelf: 'flex-end',
-        marginBottom: 1,
-    },
-    macroSummary: {
-        flexDirection: 'row',
-        gap: 6,
-        margin: 12,
-        padding: 10,
-        borderRadius: 12,
-        justifyContent: 'center',
-    },
-    addMoreBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        marginHorizontal: 14,
-        marginBottom: 14,
-        paddingVertical: 10,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderStyle: 'dashed',
-    },
-    addMoreText: {
-        fontSize: 13,
-        fontWeight: '700',
-    },
+    logCalUnit: { fontSize: 12, marginLeft: 3 },
+    macroSummary: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginHorizontal: 14, marginTop: 8, marginBottom: 12 },
+    addMoreBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginHorizontal: 14, marginBottom: 14, height: 46, borderRadius: 999 },
+    addMoreText: { fontSize: 14, fontWeight: '700' },
+    deleteBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

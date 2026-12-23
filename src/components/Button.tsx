@@ -1,6 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle, ActivityIndicator } from 'react-native';
-import { colors, spacing, borderRadius, shadows } from '../constants/theme';
+import { spacing, borderRadius, shadows } from '../constants/theme';
+import { useTheme } from '../store/useTheme';
 
 interface ButtonProps {
     title: string;
@@ -21,6 +22,7 @@ export const Button: React.FC<ButtonProps> = ({
     loading = false,
     disabled = false
 }) => {
+    const { colors } = useTheme();
     const getBackgroundColor = () => {
         if (disabled) return colors.text.disabled;
         switch (variant) {
@@ -34,7 +36,7 @@ export const Button: React.FC<ButtonProps> = ({
     const getTextColor = () => {
         if (disabled) return colors.text.tertiary;
         switch (variant) {
-            case 'primary': return colors.text.primary;
+            case 'primary': return colors.text.inverse; // dark text on the bright accent
             case 'secondary': return colors.text.primary;
             case 'outline': return colors.accent.primary;
             default: return colors.text.primary;

@@ -16,12 +16,12 @@ import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { useTheme } from '../src/store/useTheme';
 import { NotebookItem, useNotesStore } from '../src/store/useNotesStore';
-import { shadows, spacing } from '../src/constants/theme';
+import { borderRadius, fonts, spacing } from '../src/constants/theme';
 
 type FilterType = 'all' | 'note' | 'task';
 
 export default function NotesScreen() {
-    const { colors, mode } = useTheme();
+    const { colors, colorScheme } = useTheme();
     const { items, addItem, toggleTask, deleteItem } = useNotesStore();
     const [type, setType] = useState<'note' | 'task'>('note');
     const [filter, setFilter] = useState<FilterType>('all');
@@ -66,47 +66,46 @@ export default function NotesScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={[styles.container, { backgroundColor: colors.background.primary }]}
         >
-            <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
+            <StatusBar barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'} />
 
-            <View style={[styles.header, { borderBottomColor: colors.border.secondary }]}>
+            <View style={styles.header}>
                 <TouchableOpacity
-                    style={[styles.iconButton, { backgroundColor: colors.background.card }]}
+                    style={[styles.iconButton, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                     onPress={() => router.back()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
                     <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
                 </TouchableOpacity>
-                <View style={styles.headerText}>
-                    <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>NOTEBOOK</Text>
-                    <Text style={[styles.title, { color: colors.text.primary }]}>Notes & Tasks</Text>
-                </View>
-                <View style={[styles.statPill, { backgroundColor: colors.accent.primary + '18' }]}>
-                    <Text style={[styles.statPillText, { color: colors.accent.primary }]}>
-                        {taskStats.done}/{taskStats.total}
+                <Text style={[styles.title, { color: colors.text.primary }]}>Notes and tasks</Text>
+                <View style={[styles.statPill, { backgroundColor: colors.tint.accentBg }]}>
+                    <Text style={[styles.statPillText, { color: colors.tint.accentText }]}>
+                        {taskStats.done}/{taskStats.total} done
                     </Text>
                 </View>
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                <View style={[styles.composer, { backgroundColor: colors.background.card }]}>
-                    <View style={styles.segment}>
+                <View style={[styles.composer, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                    <View style={[styles.segment, { backgroundColor: colors.background.primary, borderColor: colors.border.primary }]}>
                         {(['note', 'task'] as const).map((itemType) => (
                             <TouchableOpacity
                                 key={itemType}
                                 style={[
                                     styles.segmentButton,
-                                    type === itemType && { backgroundColor: colors.accent.primary },
+                                    type === itemType && { backgroundColor: colors.background.elevated },
                                 ]}
                                 onPress={() => setType(itemType)}
                             >
                                 <Ionicons
                                     name={itemType === 'note' ? 'document-text-outline' : 'checkbox-outline'}
                                     size={17}
-                                    color={type === itemType ? 'white' : colors.text.secondary}
+                                    color={type === itemType ? colors.tint.accentText : colors.text.tertiary}
                                 />
                                 <Text
                                     style={[
                                         styles.segmentText,
-                                        { color: type === itemType ? 'white' : colors.text.secondary },
+                                        { color: type === itemType ? colors.tint.accentText : colors.text.tertiary },
                                     ]}
                                 >
                                     {itemType === 'note' ? 'Note' : 'Task'}
@@ -116,16 +115,16 @@ export default function NotesScreen() {
                     </View>
 
                     <TextInput
-                        style={[styles.titleInput, { color: colors.text.primary, borderBottomColor: colors.border.secondary }]}
+                        style={[styles.titleInput, { color: colors.text.primary, backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                         placeholder={type === 'task' ? 'Task title' : 'Note title'}
-                        placeholderTextColor={colors.text.disabled}
+                        placeholderTextColor={colors.text.tertiary}
                         value={title}
                         onChangeText={setTitle}
                     />
                     <TextInput
-                        style={[styles.bodyInput, { color: colors.text.primary, backgroundColor: colors.background.elevated }]}
+                        style={[styles.bodyInput, { color: colors.text.primary, backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                         placeholder={type === 'task' ? 'Add details, reps, habits, reminders...' : 'Write workout thoughts, ideas, cues...'}
-                        placeholderTextColor={colors.text.disabled}
+                        placeholderTextColor={colors.text.tertiary}
                         value={body}
                         onChangeText={setBody}
                         multiline
@@ -136,8 +135,8 @@ export default function NotesScreen() {
                         style={[styles.addButton, { backgroundColor: colors.accent.primary }]}
                         onPress={handleAdd}
                     >
-                        <Ionicons name="add" size={20} color="white" />
-                        <Text style={styles.addButtonText}>Add to Notebook</Text>
+                        <Ionicons name="add" size={20} color={colors.text.inverse} />
+                        <Text style={[styles.addButtonText, { color: colors.text.inverse }]}>Add to notebook</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -148,8 +147,8 @@ export default function NotesScreen() {
                             style={[
                                 styles.filterButton,
                                 {
-                                    backgroundColor: filter === filterType ? colors.text.primary : colors.background.card,
-                                    borderColor: colors.border.secondary,
+                                    backgroundColor: filter === filterType ? colors.accent.primary : colors.background.card,
+                                    borderColor: filter === filterType ? colors.accent.primary : colors.border.primary,
                                 },
                             ]}
                             onPress={() => setFilter(filterType)}
@@ -157,7 +156,7 @@ export default function NotesScreen() {
                             <Text
                                 style={[
                                     styles.filterText,
-                                    { color: filter === filterType ? colors.background.primary : colors.text.secondary },
+                                    { color: filter === filterType ? colors.text.inverse : colors.text.secondary },
                                 ]}
                             >
                                 {filterType === 'all' ? 'All' : filterType === 'note' ? 'Notes' : 'Tasks'}
@@ -167,7 +166,7 @@ export default function NotesScreen() {
                 </View>
 
                 {filteredItems.map((item) => (
-                    <View key={item.id} style={[styles.itemCard, { backgroundColor: colors.background.card }]}>
+                    <View key={item.id} style={[styles.itemCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                         <View style={styles.itemTop}>
                             <TouchableOpacity
                                 disabled={item.type !== 'task'}
@@ -177,9 +176,9 @@ export default function NotesScreen() {
                                         backgroundColor:
                                             item.type === 'task'
                                                 ? item.isDone
-                                                    ? colors.accent.success
-                                                    : colors.accent.primary + '18'
-                                                : colors.accent.secondary + '18',
+                                                    ? colors.accent.primary
+                                                    : colors.tint.accentBg
+                                                : colors.tint.blueBg,
                                     },
                                 ]}
                                 onPress={() => toggleTask(item.id)}
@@ -187,7 +186,7 @@ export default function NotesScreen() {
                                 <Ionicons
                                     name={item.type === 'task' ? (item.isDone ? 'checkmark' : 'square-outline') : 'document-text-outline'}
                                     size={20}
-                                    color={item.type === 'task' && item.isDone ? 'white' : colors.accent.primary}
+                                    color={item.type === 'task' ? (item.isDone ? colors.text.inverse : colors.tint.accentText) : colors.tint.blueText}
                                 />
                             </TouchableOpacity>
                             <View style={styles.itemBody}>
@@ -195,7 +194,7 @@ export default function NotesScreen() {
                                     style={[
                                         styles.itemTitle,
                                         {
-                                            color: colors.text.primary,
+                                            color: item.isDone ? colors.text.tertiary : colors.text.primary,
                                             textDecorationLine: item.isDone ? 'line-through' : 'none',
                                         },
                                     ]}
@@ -206,7 +205,7 @@ export default function NotesScreen() {
                                     {item.type === 'task' ? 'Task' : 'Note'} · {format(new Date(item.updatedAt), 'MMM d, h:mm a')}
                                 </Text>
                             </View>
-                            <TouchableOpacity onPress={() => confirmDelete(item)} style={styles.deleteButton}>
+                            <TouchableOpacity onPress={() => confirmDelete(item)} style={styles.deleteButton} accessibilityRole="button" accessibilityLabel="Delete item">
                                 <Ionicons name="trash-outline" size={19} color={colors.text.tertiary} />
                             </TouchableOpacity>
                         </View>
@@ -231,173 +230,40 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
+    container: { flex: 1 },
     header: {
         paddingTop: StatusBar.currentHeight ? StatusBar.currentHeight + 18 : 58,
         paddingHorizontal: spacing.xl,
-        paddingBottom: spacing.lg,
-        borderBottomWidth: 1,
+        paddingBottom: spacing.md,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
     },
-    iconButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerText: {
-        flex: 1,
-    },
-    eyebrow: {
-        fontSize: 11,
-        fontWeight: '800',
-        letterSpacing: 1,
-    },
-    title: {
-        fontSize: 28,
-        fontWeight: '900',
-        marginTop: 2,
-    },
-    statPill: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 999,
-    },
-    statPillText: {
-        fontWeight: '900',
-        fontSize: 13,
-    },
-    content: {
-        padding: spacing.xl,
-        paddingBottom: 40,
-    },
-    composer: {
-        borderRadius: 24,
-        padding: spacing.lg,
-        marginBottom: spacing.lg,
-        ...shadows.sm,
-    },
-    segment: {
-        flexDirection: 'row',
-        gap: spacing.sm,
-        marginBottom: spacing.md,
-    },
-    segmentButton: {
-        flex: 1,
-        height: 42,
-        borderRadius: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-    },
-    segmentText: {
-        fontSize: 14,
-        fontWeight: '800',
-    },
-    titleInput: {
-        fontSize: 18,
-        fontWeight: '800',
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        marginBottom: spacing.md,
-    },
-    bodyInput: {
-        minHeight: 110,
-        borderRadius: 18,
-        padding: spacing.md,
-        fontSize: 15,
-        lineHeight: 21,
-        marginBottom: spacing.md,
-    },
-    addButton: {
-        height: 52,
-        borderRadius: 17,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-    },
-    addButtonText: {
-        color: 'white',
-        fontSize: 16,
-        fontWeight: '900',
-    },
-    filterRow: {
-        flexDirection: 'row',
-        gap: spacing.sm,
-        marginBottom: spacing.md,
-    },
-    filterButton: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 999,
-        borderWidth: 1,
-    },
-    filterText: {
-        fontSize: 13,
-        fontWeight: '800',
-    },
-    itemCard: {
-        borderRadius: 22,
-        padding: spacing.lg,
-        marginBottom: spacing.md,
-        ...shadows.sm,
-    },
-    itemTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-    },
-    itemIcon: {
-        width: 42,
-        height: 42,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    itemBody: {
-        flex: 1,
-    },
-    itemTitle: {
-        fontSize: 16,
-        fontWeight: '900',
-        marginBottom: 3,
-    },
-    itemMeta: {
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    deleteButton: {
-        width: 38,
-        height: 38,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    itemContent: {
-        fontSize: 14,
-        lineHeight: 21,
-        marginTop: spacing.md,
-    },
-    emptyState: {
-        alignItems: 'center',
-        paddingVertical: 42,
-        paddingHorizontal: spacing.xl,
-    },
-    emptyTitle: {
-        fontSize: 18,
-        fontWeight: '900',
-        marginTop: spacing.md,
-    },
-    emptyCopy: {
-        fontSize: 14,
-        lineHeight: 20,
-        textAlign: 'center',
-        marginTop: spacing.sm,
-    },
+    iconButton: { width: 44, height: 44, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    title: { flex: 1, fontFamily: fonts.heading, fontSize: 30, lineHeight: 36 },
+    statPill: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: borderRadius.full },
+    statPillText: { fontWeight: '700', fontSize: 13 },
+    content: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: 40 },
+    composer: { borderRadius: 24, borderWidth: 1, padding: spacing.lg, marginBottom: 14, gap: spacing.md },
+    segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 16, padding: 4 },
+    segmentButton: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    segmentText: { fontSize: 14, fontWeight: '600' },
+    titleInput: { fontSize: 16, fontWeight: '600', height: 52, paddingHorizontal: spacing.lg, borderRadius: 16, borderWidth: 1 },
+    bodyInput: { minHeight: 110, borderRadius: 16, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontSize: 15, lineHeight: 21 },
+    addButton: { height: 50, borderRadius: borderRadius.full, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    addButtonText: { fontSize: 16, fontWeight: '700' },
+    filterRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: 14 },
+    filterButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: borderRadius.full, borderWidth: 1 },
+    filterText: { fontSize: 13, fontWeight: '600' },
+    itemCard: { borderRadius: 22, borderWidth: 1, padding: spacing.lg, marginBottom: spacing.md },
+    itemTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    itemIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    itemBody: { flex: 1 },
+    itemTitle: { fontSize: 16, fontWeight: '700', marginBottom: 3 },
+    itemMeta: { fontSize: 12 },
+    deleteButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    itemContent: { fontSize: 14, lineHeight: 21, marginTop: spacing.md },
+    emptyState: { alignItems: 'center', paddingVertical: 42, paddingHorizontal: spacing.xl },
+    emptyTitle: { fontFamily: fonts.heading, fontSize: 18, marginTop: spacing.md },
+    emptyCopy: { fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: spacing.sm },
 });

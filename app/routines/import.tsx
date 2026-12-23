@@ -3,9 +3,10 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert,
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../src/store/useTheme';
+import { fonts } from '../../src/constants/theme';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { parseRoutineCSV, parseRoutineTextBulk, ParsedExercise } from '../../src/utils/csvParser';
 
@@ -88,7 +89,7 @@ export default function ImportRoutineScreen() {
           ex = await addExercise({
             name: item.name,
             muscleGroup: 'Other',
-            type: 'Gym',
+            type: 'Other',
           });
         }
 
@@ -138,21 +139,25 @@ export default function ImportRoutineScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
-      <View style={[styles.header, { borderBottomColor: colors.border.secondary }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          style={[styles.backBtn, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Import Routine</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Import routine</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={[styles.card, { backgroundColor: colors.background.card }]}>
-          <Text style={[styles.label, { color: colors.text.secondary }]}>Routine Name</Text>
+        <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+          <Text style={[styles.label, { color: colors.text.tertiary }]}>Routine name</Text>
           <TextInput
-            style={[styles.input, { color: colors.text.primary, borderColor: colors.border.primary }]}
+            style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
             placeholder="e.g. Push Day Heavy"
-            placeholderTextColor={colors.text.disabled}
+            placeholderTextColor={colors.text.tertiary}
             value={routineName}
             onChangeText={setRoutineName}
           />
@@ -161,57 +166,59 @@ export default function ImportRoutineScreen() {
         {parsedExercises.length === 0 ? (
           <>
             <TouchableOpacity 
-              style={[styles.uploadBox, { borderColor: colors.accent.primary, backgroundColor: colors.accent.primary + '10' }]}
+              style={[styles.uploadBox, { borderColor: colors.tint.accentBorder, backgroundColor: colors.background.card }]}
               onPress={handlePickCSV}
             >
-              <Ionicons name="document-text-outline" size={48} color={colors.accent.primary} />
-              <Text style={[styles.uploadTitle, { color: colors.accent.primary }]}>Upload CSV File</Text>
+              <View style={[styles.uploadIcon, { backgroundColor: colors.tint.accentBg }]}>
+                <Ionicons name="document-text-outline" size={24} color={colors.tint.accentText} />
+              </View>
+              <Text style={[styles.uploadTitle, { color: colors.text.primary }]}>Upload CSV file</Text>
               <Text style={[styles.uploadSub, { color: colors.text.tertiary }]}>Format: Exercise, Sets, Reps</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
-              style={[styles.downloadBtn, { backgroundColor: colors.background.secondary }]}
+              style={[styles.downloadBtn, { backgroundColor: colors.background.elevated }]}
               onPress={handleDownloadTemplate}
             >
-              <Ionicons name="download-outline" size={20} color={colors.accent.secondary} />
-              <Text style={{ color: colors.text.primary, fontWeight: 'bold', marginLeft: 8 }}>Download CSV Template</Text>
+              <Ionicons name="download-outline" size={20} color={colors.tint.accentText} />
+              <Text style={[styles.secondaryBtnText, { color: colors.text.primary }]}>Download CSV template</Text>
             </TouchableOpacity>
 
             <View style={styles.divider}>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border.secondary }]} />
-              <Text style={[styles.dividerText, { color: colors.text.tertiary }]}>OR PASTE TEXT</Text>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border.secondary }]} />
+              <View style={[styles.dividerLine, { backgroundColor: colors.border.primary }]} />
+              <Text style={[styles.dividerText, { color: colors.text.tertiary }]}>Or paste text</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border.primary }]} />
             </View>
 
-            <View style={[styles.card, { backgroundColor: colors.background.card }]}>
+            <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
               <TextInput
-                style={[styles.textArea, { color: colors.text.primary, borderColor: colors.border.primary }]}
+                style={[styles.textArea, { color: colors.text.primary, backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                 placeholder="Bench Press 3x10&#10;Squats 4 sets 8 reps"
-                placeholderTextColor={colors.text.disabled}
+                placeholderTextColor={colors.text.tertiary}
                 multiline
                 numberOfLines={6}
                 value={bulkText}
                 onChangeText={setBulkText}
                 textAlignVertical="top"
               />
-              <TouchableOpacity style={[styles.parseBtn, { backgroundColor: colors.background.secondary }]} onPress={handleParseText}>
-                <Text style={{ color: colors.text.primary, fontWeight: 'bold' }}>Parse Text</Text>
+              <TouchableOpacity style={[styles.parseBtn, { backgroundColor: colors.tint.accentBg }]} onPress={handleParseText}>
+                <Text style={[styles.secondaryBtnText, { color: colors.tint.accentText }]}>Parse text</Text>
               </TouchableOpacity>
             </View>
           </>
         ) : (
-          <View style={[styles.previewCard, { backgroundColor: colors.background.card }]}>
+          <View style={[styles.previewCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
             <View style={styles.previewHeader}>
               <Text style={[styles.previewTitle, { color: colors.text.primary }]}>Preview ({parsedExercises.length} exercises)</Text>
-              <TouchableOpacity onPress={() => setParsedExercises([])}>
-                <Text style={{ color: colors.accent.secondary }}>Reset</Text>
+              <TouchableOpacity style={[styles.resetBtn, { backgroundColor: colors.background.elevated }]} onPress={() => setParsedExercises([])}>
+                <Text style={[styles.secondaryBtnText, { color: colors.tint.accentText }]}>Reset</Text>
               </TouchableOpacity>
             </View>
             
             {parsedExercises.map((ex, idx) => (
-              <View key={idx} style={[styles.previewRow, { borderBottomColor: colors.border.secondary }]}>
+              <View key={idx} style={[styles.previewRow, { borderTopColor: colors.border.primary }]}>
                 <Text style={[styles.previewExName, { color: colors.text.primary }]}>{ex.name}</Text>
-                <Text style={[styles.previewExTarget, { color: colors.text.tertiary }]}>{ex.targetSets} × {ex.targetReps}</Text>
+                <Text style={[styles.previewExTarget, { color: colors.text.secondary }]}>{ex.targetSets} × {ex.targetReps}</Text>
               </View>
             ))}
           </View>
@@ -219,16 +226,16 @@ export default function ImportRoutineScreen() {
       </ScrollView>
 
       {parsedExercises.length > 0 && (
-        <View style={[styles.footer, { backgroundColor: colors.background.secondary, borderTopColor: colors.border.secondary }]}>
+        <View style={[styles.footer, { backgroundColor: colors.background.secondary, borderTopColor: colors.border.primary }]}>
           <TouchableOpacity 
-            style={[styles.saveBtn, { backgroundColor: colors.accent.primary }]}
+            style={[styles.saveBtn, { backgroundColor: colors.accent.primary, opacity: isProcessing ? 0.7 : 1 }]}
             onPress={handleSaveRoutine}
             disabled={isProcessing}
           >
             {isProcessing ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.text.inverse} />
             ) : (
-              <Text style={styles.saveBtnText}>Save Routine</Text>
+              <Text style={[styles.saveBtnText, { color: colors.text.inverse }]}>Save routine</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -239,29 +246,32 @@ export default function ImportRoutineScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 60, paddingBottom: 16, borderBottomWidth: 1 },
-  backBtn: { padding: 8 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold' },
-  scrollContent: { padding: 16, paddingBottom: 100 },
-  card: { padding: 16, borderRadius: 16, marginBottom: 16 },
-  label: { fontSize: 14, marginBottom: 8, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16 },
-  uploadBox: { borderWidth: 2, borderStyle: 'dashed', borderRadius: 16, padding: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  downloadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 12, marginBottom: 16 },
-  uploadTitle: { fontSize: 18, fontWeight: 'bold', marginTop: 12 },
-  uploadSub: { fontSize: 14, marginTop: 4 },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 8 },
+  backBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 28 },
+  scrollContent: { padding: 20, paddingTop: 12, paddingBottom: 120 },
+  card: { padding: 16, borderRadius: 24, borderWidth: 1, marginBottom: 14 },
+  label: { fontSize: 13, marginBottom: 8, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 16, minHeight: 50, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  uploadBox: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  uploadIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  downloadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24 },
+  secondaryBtnText: { fontSize: 15, fontWeight: '600' },
+  uploadTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, marginTop: 12 },
+  uploadSub: { fontSize: 13, marginTop: 2 },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 20 },
   dividerLine: { flex: 1, height: 1 },
-  dividerText: { paddingHorizontal: 16, fontSize: 12, fontWeight: 'bold' },
-  textArea: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, minHeight: 120 },
-  parseBtn: { marginTop: 12, padding: 12, borderRadius: 8, alignItems: 'center' },
-  previewCard: { padding: 16, borderRadius: 16, marginBottom: 16 },
-  previewHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  previewTitle: { fontSize: 16, fontWeight: 'bold' },
-  previewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1 },
-  previewExName: { fontSize: 16, fontWeight: '500' },
-  previewExTarget: { fontSize: 14 },
-  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, borderTopWidth: 1 },
-  saveBtn: { padding: 16, borderRadius: 16, alignItems: 'center' },
-  saveBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' }
+  dividerText: { paddingHorizontal: 14, fontSize: 13, fontWeight: '500' },
+  textArea: { borderWidth: 1, borderRadius: 16, padding: 14, fontSize: 16, minHeight: 130 },
+  parseBtn: { marginTop: 12, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  previewCard: { padding: 16, borderRadius: 24, borderWidth: 1, marginBottom: 14 },
+  previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
+  previewTitle: { flex: 1, fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
+  resetBtn: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: 1 },
+  previewExName: { flex: 1, fontSize: 16, fontWeight: '600' },
+  previewExTarget: { fontFamily: fonts.heading, fontSize: 15 },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, borderTopWidth: 1 },
+  saveBtn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  saveBtnText: { fontSize: 16, fontWeight: '700' }
 });

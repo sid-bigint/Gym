@@ -41,6 +41,12 @@ yarn-error.*
 
 app-example
 
+# environment dumps
+env_dump.txt
+
 # generated native folders
 /ios
 /android
+
+# app files built for phones
+/builds

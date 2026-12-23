@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
 
 interface LongPressMenuProps {
     visible: boolean;
@@ -26,7 +27,7 @@ export const LongPressMenu: React.FC<LongPressMenuProps> = ({ visible, onClose, 
             onRequestClose={onClose}
         >
             <Pressable style={styles.overlay} onPress={onClose}>
-                <View style={[styles.content, { backgroundColor: colors.background.elevated }]}>
+                <View style={[styles.content, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                     {title && (
                         <View style={[styles.header, { borderBottomColor: colors.border.secondary }]}>
                             <Text style={[styles.title, { color: colors.text.primary }]}>{title}</Text>
@@ -48,18 +49,18 @@ export const LongPressMenu: React.FC<LongPressMenuProps> = ({ visible, onClose, 
                                 <Ionicons 
                                     name={option.icon} 
                                     size={20} 
-                                    color={option.variant === 'danger' ? colors.accent.warning : colors.text.primary} 
+                                    color={option.variant === 'danger' ? colors.tint.redText : colors.text.primary} 
                                 />
                                 <Text style={[
                                     styles.optionLabel, 
-                                    { color: option.variant === 'danger' ? colors.accent.warning : colors.text.primary }
+                                    { color: option.variant === 'danger' ? colors.tint.redText : colors.text.primary }
                                 ]}>
                                     {option.label}
                                 </Text>
                             </TouchableOpacity>
                         ))}
                     </View>
-                    <TouchableOpacity style={[styles.cancelBtn, { backgroundColor: colors.background.card }]} onPress={onClose}>
+                    <TouchableOpacity style={[styles.cancelBtn, { backgroundColor: colors.background.elevated }]} onPress={onClose}>
                         <Text style={[styles.cancelText, { color: colors.text.secondary }]}>Cancel</Text>
                     </TouchableOpacity>
                 </View>
@@ -75,38 +76,12 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         padding: 24,
     },
-    content: {
-        borderRadius: 20,
-        overflow: 'hidden',
-    },
-    header: {
-        padding: 20,
-        alignItems: 'center',
-        borderBottomWidth: 1,
-    },
-    title: {
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    options: {
-        paddingVertical: 8,
-    },
-    option: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        gap: 12,
-    },
-    optionLabel: {
-        fontSize: 16,
-        fontWeight: '500',
-    },
-    cancelBtn: {
-        padding: 16,
-        alignItems: 'center',
-    },
-    cancelText: {
-        fontSize: 16,
-        fontWeight: 'bold',
-    }
+    content: { borderRadius: 26, borderWidth: 1, overflow: 'hidden' },
+    header: { paddingHorizontal: 18, paddingVertical: 16, borderBottomWidth: 1 },
+    title: { fontFamily: fonts.heading, fontSize: 18 },
+    options: { paddingVertical: 4 },
+    option: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, minHeight: 54, gap: 12 },
+    optionLabel: { fontSize: 16, fontWeight: '600' },
+    cancelBtn: { height: 48, marginHorizontal: 14, marginBottom: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+    cancelText: { fontSize: 15, fontWeight: '700' },
 });

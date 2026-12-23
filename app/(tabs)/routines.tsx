@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, ScrollView, Modal, Animated, Dimensions } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, Modal, Animated, BackHandler, Pressable } from 'react-native';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useAlertStore } from '../../src/store/useAlertStore';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../src/store/useTheme';
 import { useScreenPadding } from '../../src/store/useScreenPadding';
-import { spacing, borderRadius, shadows } from '../../src/constants/theme';
-import { LinearGradient } from 'expo-linear-gradient';
+import { spacing, fonts, modalTopPadding } from '../../src/constants/theme';
 import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
+import { isGifUrl } from '../../src/data/exerciseMedia';
 import { RoutineCard } from '../../src/components/RoutineCard';
 import { ProgramCard } from '../../src/components/ProgramCard';
 import { LogPastWorkoutModal } from '../../src/components/routines/LogPastWorkoutModal';
@@ -17,7 +17,23 @@ import { TourHighlightWrapper } from '../../src/components/dashboard/TourHighlig
 import { ContextualTipBanner } from '../../src/components/ContextualTipBanner';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
+type CreateAction = {
+    action: string;
+    label: string;
+    hint: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    tint: 'purple' | 'orange' | 'blue' | 'accent';
+};
+
+const CREATE_ACTIONS: CreateAction[] = [
+    { action: 'ai', label: 'AI generate', hint: 'Build a personalized plan', icon: 'sparkles', tint: 'purple' },
+    { action: 'explore', label: 'Explore', hint: 'Browse ready-made programs', icon: 'compass', tint: 'orange' },
+    { action: 'custom', label: 'Custom', hint: 'Create your own workout', icon: 'create', tint: 'blue' },
+    /* HIDING IMPORT FEATURE FOR NOW
+    { action: 'import', label: 'Import bulk', hint: 'Add routines from text', icon: 'document-text', tint: 'orange' },
+    */
+    { action: 'log', label: 'Log past', hint: 'Record a workout you already did', icon: 'calendar', tint: 'accent' },
+];
 
 export default function RoutinesScreen() {
     const { routines, routineAnalytics, loadRoutines, isLoading, startWorkout, activeWorkout, deleteRoutine, togglePinRoutine } = useWorkoutStore();
@@ -29,8 +45,6 @@ export default function RoutinesScreen() {
     const [selectedRoutineIds, setSelectedRoutineIds] = useState<Set<number>>(new Set());
     const [showPastLogModal, setShowPastLogModal] = useState(false);
     const [fabOpen, setFabOpen] = useState(false);
-    const scrollY = useRef(new Animated.Value(0)).current;
-    const fabAnim = useRef(new Animated.Value(0)).current;
     const fabOpenAnim = useRef(new Animated.Value(0)).current;
     const [greeting, setGreeting] = useState('');
     const scrollRef = useRef<any>(null);
@@ -41,39 +55,38 @@ export default function RoutinesScreen() {
 
     const ROUTINES_TOUR_STEPS: TourStepConfig[] = [
         {
-            title: 'Routines Overview',
-            description: 'This is where all your workout routines live. You can see your total routines count in the top-right badge.',
+            title: 'Workouts overview',
+            description: 'This is where all your workout routines live. The badge at the top shows how many you have.',
             icon: 'barbell',
         },
         {
-            title: 'Quick Stats',
+            title: 'Quick stats',
             description: 'See how many routines you\'ve completed and how many you have in total at a glance.',
             icon: 'stats-chart',
         },
         {
-            title: 'Quick Start',
+            title: 'Quick start',
             description: 'Tap this banner to instantly begin a freestyle workout without picking a routine.',
             icon: 'flash',
         },
         {
-            title: 'Your Routine Cards',
+            title: 'Your routine cards',
             description: 'Each card is a workout routine. Tap to start, long-press to select multiple, swipe to pin or delete.',
             icon: 'list',
         },
         {
-            title: 'The Create Menu',
-            description: 'The + button opens a menu with multiple ways to create workouts.',
+            title: 'Create a workout',
+            description: 'Tap the + button at the top right to open a menu with several ways to create a workout.',
             icon: 'add-circle',
-            placement: 'top',
         },
         {
-            title: 'AI & Custom Routines',
+            title: 'AI and custom workouts',
             description: 'Use the AI generator to instantly build a personalized plan, or create your own custom workout from scratch.',
             icon: 'hardware-chip',
             placement: 'top',
         },
         {
-            title: 'Log Past Workouts',
+            title: 'Log past workouts',
             description: 'Forgot to track a workout? You can easily log a past session here to keep your progress history accurate.',
             icon: 'time',
             placement: 'top',
@@ -104,7 +117,8 @@ export default function RoutinesScreen() {
         scrollRef.current?.scrollTo?.({ y: targetY, animated: true });
         scrollRef.current?.getNode?.()?.scrollTo?.({ y: targetY, animated: true });
 
-        if (nextStep >= 5) {
+        // Step 5 points at the closed "+" in the header; the menu itself opens from step 6.
+        if (nextStep >= 6) {
             setFabOpen(true);
         } else {
             setFabOpen(false);
@@ -124,17 +138,24 @@ export default function RoutinesScreen() {
         else setGreeting('Good evening 🌙');
     }, []);
 
+    // Slide the create sheet in whenever it opens
     useEffect(() => {
-        const timer = setTimeout(() => {
-            Animated.spring(fabAnim, {
-                toValue: 1,
-                friction: 6,
-                tension: 40,
-                useNativeDriver: true,
-            }).start();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, []);
+        if (fabOpen) {
+            Animated.timing(fabOpenAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+        } else {
+            fabOpenAnim.setValue(0);
+        }
+    }, [fabOpen]);
+
+    // Android back closes the create sheet first
+    useFocusEffect(useCallback(() => {
+        if (!fabOpen) return;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            setFabOpen(false);
+            return true;
+        });
+        return () => sub.remove();
+    }, [fabOpen]));
 
     const isSelectionMode = selectedRoutineIds.size > 0;
 
@@ -189,19 +210,19 @@ export default function RoutinesScreen() {
 
         const pinned = standaloneRoutines.filter(r => r.isPinned).sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
         if (pinned.length > 0) {
-            result.push({ type: 'section_header', title: '📌 Pinned', icon: 'pin' });
+            result.push({ type: 'section_header', title: 'Pinned', icon: 'pin' });
             pinned.forEach(r => result.push({ type: 'routine', data: r }));
         }
 
         const uncategorized = standaloneRoutines.filter(r => !r.isPinned).sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
         if (uncategorized.length > 0) {
-            result.push({ type: 'section_header', title: '💪 All Routines', icon: 'fitness' });
+            result.push({ type: 'section_header', title: 'All routines', icon: 'fitness' });
             uncategorized.forEach(r => result.push({ type: 'routine', data: r }));
         }
 
         const programKeys = Object.keys(groups);
         if (programKeys.length > 0) {
-            result.push({ type: 'section_header', title: '📚 Programs', icon: 'albums' });
+            result.push({ type: 'section_header', title: 'Programs', icon: 'albums' });
         }
 
         programKeys.forEach(pid => {
@@ -230,7 +251,7 @@ export default function RoutinesScreen() {
                                 routine.exercises.forEach((re: any) => {
                                     if (re.exercise?.images?.length > 0) {
                                         re.exercise.images.forEach((img: string) => {
-                                            if (typeof img === 'string' && img.length > 0) {
+                                            if (typeof img === 'string' && img.length > 0 && !isGifUrl(img)) {
                                                 allImages.push(img);
                                             }
                                         });
@@ -278,8 +299,6 @@ export default function RoutinesScreen() {
     useFocusEffect(useCallback(() => {
         loadRoutines();
         setFabOpen(false);
-        Animated.timing(fabOpenAnim, { toValue: 0, duration: 0, useNativeDriver: true }).start();
-        Animated.spring(fabAnim, { toValue: 1, friction: 6, tension: 40, useNativeDriver: true }).start();
     }, []));
 
     const handleStartWorkout = useCallback(async (routineId: number | null) => {
@@ -323,7 +342,6 @@ export default function RoutinesScreen() {
 
     const handleFabAction = useCallback((action: string) => {
         setFabOpen(false);
-        Animated.timing(fabOpenAnim, { toValue: 0, duration: 160, useNativeDriver: true }).start();
         setTimeout(() => {
             switch (action) {
                 case 'ai':
@@ -345,12 +363,27 @@ export default function RoutinesScreen() {
         }, 100);
     }, []);
 
+    // The most recently performed standalone routine gets the highlighted card
+    const featuredRoutineId = React.useMemo(() => {
+        let id: number | null = null;
+        let latest = 0;
+        routines.forEach(r => {
+            const last = routineAnalytics[r.name]?.lastPerformed;
+            if (r.programId || !last) return;
+            const time = new Date(last).getTime();
+            if (time > latest) {
+                latest = time;
+                id = r.id;
+            }
+        });
+        return id;
+    }, [routines, routineAnalytics]);
+
     const renderItem = useCallback(({ item }: { item: any }) => {
         if (item.type === 'section_header') {
             return (
                 <View style={styles.sectionHeaderContainer}>
                     <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>{item.title}</Text>
-                    <View style={[styles.sectionLine, { backgroundColor: colors.border.primary }]} />
                 </View>
             );
         }
@@ -370,6 +403,7 @@ export default function RoutinesScreen() {
             <View style={styles.listContainer}>
                 <RoutineCard
                     item={item.data}
+                    featured={item.data.id === featuredRoutineId}
                     analytics={routineAnalytics[item.data.name]}
                     isSelectable={true}
                     isSelectionMode={isSelectionMode}
@@ -381,45 +415,49 @@ export default function RoutinesScreen() {
                 />
             </View>
         );
-    }, [colors, routineAnalytics, isSelectionMode, selectedRoutineIds, toggleSelection, handleStartWorkout, togglePinRoutine]);
+    }, [colors, routineAnalytics, featuredRoutineId, isSelectionMode, selectedRoutineIds, toggleSelection, handleStartWorkout, togglePinRoutine]);
 
     const modalRoutines = React.useMemo(() => {
         if (!selectedProgram) return [];
         return routines.filter(r => r.programId === selectedProgram.id);
     }, [routines, selectedProgram]);
 
-    const headerOpacity = scrollY.interpolate({
-        inputRange: [0, 80],
-        outputRange: [1, 0],
-        extrapolate: 'clamp',
-    });
-
-    const fabScale = fabAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0.8, 1],
-    });
-
-    const fabRotate = fabOpenAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['0deg', '45deg'],
-    });
+    const createTints = {
+        purple: { bg: colors.tint.purpleBg, text: colors.tint.purpleText },
+        orange: { bg: colors.tint.orangeBg, text: colors.tint.orangeText },
+        blue: { bg: colors.tint.blueBg, text: colors.tint.blueText },
+        accent: { bg: colors.tint.accentBg, text: colors.tint.accentText },
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
-            {/* Animated Header */}
+            {/* Header */}
             <TourHighlightWrapper isActive={isTourVisible && tourStep === 1} borderRadius={24}>
-                <Animated.View style={[styles.header, { opacity: headerOpacity, paddingTop: contentTop }]}>
-                    <View>
-                        <Text style={[styles.greeting, { color: colors.text.secondary }]}>{greeting}</Text>
-                        <Text style={[styles.title, { color: colors.text.primary }]}>Your Workouts</Text>
+                <View style={[styles.header, { paddingTop: contentTop }]}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.greeting, { color: colors.text.tertiary }]}>{greeting}</Text>
+                        <Text style={[styles.title, { color: colors.text.primary }]}>Workouts</Text>
                     </View>
-                    <View style={styles.headerStats}>
-                        <View style={[styles.statBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                            <Ionicons name="barbell-outline" size={16} color={colors.accent.primary} />
-                            <Text style={[styles.statText, { color: colors.accent.primary }]}>{routines.length}</Text>
+                    <View style={styles.headerActions}>
+                        <View style={[styles.statBadge, { backgroundColor: colors.tint.accentBg }]}>
+                            <Ionicons name="barbell-outline" size={16} color={colors.tint.accentText} />
+                            <Text style={[styles.statText, { color: colors.tint.accentText }]}>{routines.length}</Text>
                         </View>
+                        {!isSelectionMode && (
+                            <TourHighlightWrapper isActive={isTourVisible && tourStep === 5} borderRadius={23}>
+                                <TouchableOpacity
+                                    style={[styles.createButton, { backgroundColor: colors.accent.primary }]}
+                                    onPress={() => setFabOpen(!fabOpen)}
+                                    activeOpacity={0.8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Create workout"
+                                >
+                                    <Ionicons name="add" size={28} color={colors.text.inverse} />
+                                </TouchableOpacity>
+                            </TourHighlightWrapper>
+                        )}
                     </View>
-                </Animated.View>
+                </View>
             </TourHighlightWrapper>
 
             {/* Contextual tip: shown once when user has routines */}
@@ -432,18 +470,13 @@ export default function RoutinesScreen() {
             )}
 
             {/* Main Content */}
-            <Animated.FlatList
+            <FlatList
                 ref={scrollRef}
                 data={isSelectionMode ? displayedItems.filter(item => item.type === 'routine' || item.type === 'program') : displayedItems}
                 keyExtractor={(item: any, index: number) => `select-${item.type}-${item.data?.id || item.id || index}`}
                 renderItem={renderItem}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
-                onScroll={Animated.event(
-                    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-                    { useNativeDriver: false }
-                )}
-                scrollEventThrottle={16}
                 initialNumToRender={8}
                 maxToRenderPerBatch={8}
                 windowSize={5}
@@ -452,31 +485,29 @@ export default function RoutinesScreen() {
                     <>
                         {/* Quick Stats Row */}
                         {!isSelectionMode && routines.length > 0 && (
-                            <TourHighlightWrapper isActive={isTourVisible && tourStep === 2} borderRadius={16}>
+                            <TourHighlightWrapper isActive={isTourVisible && tourStep === 2} borderRadius={22}>
                                 <View style={styles.statsRow}>
-                                    <View style={[styles.statCard, { backgroundColor: colors.background.elevated }]}>
-                                        <LinearGradient
-                                            colors={[colors.accent.primary + '20', colors.accent.primary + '05']}
-                                            style={styles.statCardGradient}
-                                        >
-                                            <Ionicons name="calendar-outline" size={24} color={colors.accent.primary} />
+                                    <View style={[styles.statCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                                        <View style={[styles.iconTile, { backgroundColor: colors.tint.blueBg }]}>
+                                            <Ionicons name="calendar-outline" size={20} color={colors.tint.blueText} />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
                                             <Text style={[styles.statValue, { color: colors.text.primary }]}>
                                                 {routines.filter(r => routineAnalytics[r.name]?.lastPerformed).length}
                                             </Text>
-                                            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Completed</Text>
-                                        </LinearGradient>
+                                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Completed</Text>
+                                        </View>
                                     </View>
-                                    <View style={[styles.statCard, { backgroundColor: colors.background.elevated }]}>
-                                        <LinearGradient
-                                            colors={[colors.accent.primary + '20', colors.accent.primary + '05']}
-                                            style={styles.statCardGradient}
-                                        >
-                                            <Ionicons name="flame-outline" size={24} color={colors.accent.primary} />
+                                    <View style={[styles.statCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                                        <View style={[styles.iconTile, { backgroundColor: colors.tint.purpleBg }]}>
+                                            <Ionicons name="flame-outline" size={20} color={colors.tint.purpleText} />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
                                             <Text style={[styles.statValue, { color: colors.text.primary }]}>
                                                 {routines.length}
                                             </Text>
-                                            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Total Routines</Text>
-                                        </LinearGradient>
+                                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Total routines</Text>
+                                        </View>
                                     </View>
                                 </View>
                             </TourHighlightWrapper>
@@ -484,71 +515,63 @@ export default function RoutinesScreen() {
 
                         {/* Empty State */}
                         {!isSelectionMode && routines.length === 0 && (
-                            <View style={styles.emptyStateContainer}>
-                                <LinearGradient
-                                    colors={[colors.accent.primary + '20', colors.accent.primary + '05']}
-                                    style={styles.emptyStateGradient}
-                                >
-                                    <View style={styles.emptyStateIconContainer}>
-                                        <Ionicons name="fitness" size={80} color={colors.accent.primary} />
-                                    </View>
-                                    <Text style={[styles.emptyStateTitle, { color: colors.text.primary }]}>No workouts yet</Text>
-                                    <Text style={[styles.emptyStateSubtitle, { color: colors.text.secondary }]}>
-                                        Create your first workout to start tracking
-                                    </Text>
-                                    <View style={styles.emptyStateActions}>
-                                        <TouchableOpacity
-                                            style={[styles.emptyStateButton, { backgroundColor: '#8B5CF6' }]}
-                                            onPress={() => router.push('/programs/generate')}
-                                        >
-                                            <Ionicons name="sparkles" size={20} color="#fff" />
-                                            <Text style={styles.emptyStateButtonText}>AI Generate</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity
-                                            style={[styles.emptyStateButton, { backgroundColor: '#007AFF' }]}
-                                            onPress={() => router.push('/programs/create')}
-                                        >
-                                            <Ionicons name="create" size={20} color="#fff" />
-                                            <Text style={styles.emptyStateButtonText}>Custom</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </LinearGradient>
+                            <View style={[styles.emptyState, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                                <View style={[styles.emptyStateIcon, { backgroundColor: colors.tint.accentBg }]}>
+                                    <Ionicons name="fitness" size={36} color={colors.tint.accentText} />
+                                </View>
+                                <Text style={[styles.emptyStateTitle, { color: colors.text.primary }]}>No workouts yet</Text>
+                                <Text style={[styles.emptyStateSubtitle, { color: colors.text.tertiary }]}>
+                                    Create your first workout to start tracking
+                                </Text>
+                                <View style={styles.emptyStateActions}>
+                                    <TouchableOpacity
+                                        style={[styles.emptyStateButton, { backgroundColor: colors.accent.primary }]}
+                                        onPress={() => router.push('/programs/generate')}
+                                    >
+                                        <Ionicons name="sparkles" size={18} color={colors.text.inverse} />
+                                        <Text style={[styles.emptyStateButtonText, { color: colors.text.inverse }]}>AI generate</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.emptyStateButton, { backgroundColor: colors.background.elevated }]}
+                                        onPress={() => router.push('/programs/create')}
+                                    >
+                                        <Ionicons name="create" size={18} color={colors.tint.accentText} />
+                                        <Text style={[styles.emptyStateButtonText, { color: colors.tint.accentText }]}>Custom</Text>
+                                    </TouchableOpacity>
+                                </View>
                             </View>
                         )}
 
                         {/* Quick Start Banner - Enhanced */}
                         {!isSelectionMode && routines.length > 0 && (
-                            <TourHighlightWrapper isActive={isTourVisible && tourStep === 3} borderRadius={16}>
+                            <TourHighlightWrapper isActive={isTourVisible && tourStep === 3} borderRadius={22}>
                                 <TouchableOpacity
-                                    style={[
-                                        styles.quickStartBanner,
-                                        { opacity: activeWorkout ? 0.5 : 1 }
-                                    ]}
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        gap: 12,
+                                        marginHorizontal: spacing.xl,
+                                        padding: 14,
+                                        borderRadius: 22,
+                                        borderWidth: 1,
+                                        backgroundColor: colors.background.card,
+                                        borderColor: colors.border.primary,
+                                        opacity: activeWorkout ? 0.5 : 1,
+                                    }}
                                     onPress={() => handleStartWorkout(null)}
                                     disabled={!!activeWorkout}
                                     activeOpacity={0.8}
                                 >
-                                    <LinearGradient
-                                        colors={[colors.accent.primary, colors.accent.secondary || colors.accent.primary]}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={styles.quickStartGradient}
-                                    >
-                                        <View style={styles.quickStartContent}>
-                                            <View style={styles.quickStartIconContainer}>
-                                                <Ionicons name="flash" size={28} color="#fff" />
-                                            </View>
-                                            <View style={styles.quickStartTextContainer}>
-                                                <Text style={styles.quickStartTitle}>Quick Start</Text>
-                                                <Text style={styles.quickStartSubtitle}>
-                                                    {activeWorkout ? 'Workout in progress' : 'Start a session now'}
-                                                </Text>
-                                            </View>
-                                            <View style={styles.quickStartArrow}>
-                                                <Ionicons name="arrow-forward" size={24} color="#fff" />
-                                            </View>
-                                        </View>
-                                    </LinearGradient>
+                                    <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint.orangeBg }}>
+                                        <Ionicons name="flash" size={22} color={colors.tint.orangeText} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text.primary }}>Quick start</Text>
+                                        <Text style={{ fontSize: 13, color: colors.text.tertiary }}>
+                                            {activeWorkout ? 'Workout in progress' : 'Begin an empty session'}
+                                        </Text>
+                                    </View>
+                                    <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
                                 </TouchableOpacity>
                             </TourHighlightWrapper>
                         )}
@@ -556,119 +579,51 @@ export default function RoutinesScreen() {
                 }
             />
 
-            {/* Floating Action Button */}
-            {!isSelectionMode && (
-                <TourHighlightWrapper isActive={isTourVisible && tourStep === 5} borderRadius={40}>
-                    <View style={styles.fabContainer}>
-                        <Animated.View style={[styles.fabMenu, { transform: [{ scale: fabScale }] }]}>
-                            {fabOpen && (
-                                <>
-                                    <TouchableOpacity
-                                        style={[styles.fabAction, { backgroundColor: '#8B5CF6' }]}
-                                        onPress={() => handleFabAction('ai')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <LinearGradient
-                                            colors={['#8B5CF6', '#7C3AED']}
-                                            style={styles.fabActionGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                        >
-                                            <Ionicons name="sparkles" size={22} color="#fff" />
-                                            <Text style={styles.fabActionLabel}>AI Generate</Text>
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.fabAction, { backgroundColor: '#FF2D55' }]}
-                                        onPress={() => handleFabAction('explore')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <LinearGradient
-                                            colors={['#FF2D55', '#FF0A3D']}
-                                            style={styles.fabActionGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                        >
-                                            <Ionicons name="compass" size={22} color="#fff" />
-                                            <Text style={styles.fabActionLabel}>Explore</Text>
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.fabAction, { backgroundColor: '#007AFF' }]}
-                                        onPress={() => handleFabAction('custom')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <LinearGradient
-                                            colors={['#007AFF', '#0051D5']}
-                                            style={styles.fabActionGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                        >
-                                            <Ionicons name="create" size={22} color="#fff" />
-                                            <Text style={styles.fabActionLabel}>Custom</Text>
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                    {/* HIDING IMPORT FEATURE FOR NOW 
-                                    <TouchableOpacity
-                                        style={[styles.fabAction, { backgroundColor: '#F59E0B' }]}
-                                        onPress={() => handleFabAction('import')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <LinearGradient
-                                            colors={['#F59E0B', '#D97706']}
-                                            style={styles.fabActionGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                        >
-                                            <Ionicons name="document-text" size={22} color="#fff" />
-                                            <Text style={styles.fabActionLabel}>Import Bulk</Text>
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                    */}
-                                    <TouchableOpacity
-                                        style={[styles.fabAction, { backgroundColor: '#10B981' }]}
-                                        onPress={() => handleFabAction('log')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <LinearGradient
-                                            colors={['#10B981', '#059669']}
-                                            style={styles.fabActionGradient}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                        >
-                                            <Ionicons name="calendar" size={22} color="#fff" />
-                                            <Text style={styles.fabActionLabel}>Log Past</Text>
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                </>
-                            )}
-                        </Animated.View>
-
-                        <TouchableOpacity
-                            style={[styles.fab, { backgroundColor: colors.accent.primary }]}
-                            onPress={() => {
-                                const next = !fabOpen;
-                                setFabOpen(next);
-                                Animated.spring(fabOpenAnim, { toValue: next ? 1 : 0, useNativeDriver: true, friction: 6, tension: 50 }).start();
-                            }}
-                            activeOpacity={0.8}
-                        >
-                            <LinearGradient
-                                colors={[colors.accent.primary, colors.accent.secondary || colors.accent.primary]}
-                                style={styles.fabGradient}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
+            {/* Create sheet. Rendered in the screen, not in a Modal, so the tutorial card stays on top of it. */}
+            {fabOpen && !isSelectionMode && (
+                <View style={styles.createLayer}>
+                    <Animated.View style={[StyleSheet.absoluteFill, { opacity: fabOpenAnim }]}>
+                        <Pressable
+                            style={styles.createBackdrop}
+                            onPress={() => setFabOpen(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close create menu"
+                        />
+                    </Animated.View>
+                    <Animated.View
+                        style={[
+                            styles.createSheet,
+                            {
+                                backgroundColor: colors.background.card,
+                                borderColor: colors.border.primary,
+                                transform: [{ translateY: fabOpenAnim.interpolate({ inputRange: [0, 1], outputRange: [400, 0] }) }],
+                            },
+                        ]}
+                    >
+                        <Text style={[styles.createTitle, { color: colors.text.primary }]}>Create workout</Text>
+                        {CREATE_ACTIONS.map(({ action, label, hint, icon, tint }) => (
+                            <TouchableOpacity
+                                key={action}
+                                style={styles.createRow}
+                                onPress={() => handleFabAction(action)}
+                                activeOpacity={0.7}
+                                accessibilityRole="button"
                             >
-                                <Animated.View style={{ transform: [{ rotate: fabRotate }] }}>
-                                    <Ionicons name="add" size={28} color="#fff" />
-                                </Animated.View>
-                            </LinearGradient>
-                        </TouchableOpacity>
-                    </View>
-                </TourHighlightWrapper>
+                                <View style={[styles.iconTile, { backgroundColor: createTints[tint].bg }]}>
+                                    <Ionicons name={icon} size={20} color={createTints[tint].text} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={[styles.createLabel, { color: colors.text.primary }]}>{label}</Text>
+                                    <Text style={[styles.createHint, { color: colors.text.tertiary }]}>{hint}</Text>
+                                </View>
+                                <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+                            </TouchableOpacity>
+                        ))}
+                    </Animated.View>
+                </View>
             )}
 
-            {/* Modals remain the same */}
+            {/* Program details */}
             <Modal
                 visible={!!selectedProgram}
                 animationType="slide"
@@ -682,17 +637,24 @@ export default function RoutinesScreen() {
                 }}
             >
                 <View style={[styles.programModalContainer, { backgroundColor: colors.background.primary }]}>
-                    <View style={[styles.modalHeader, { backgroundColor: colors.background.elevated }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: colors.border.primary }]}>
                         {isSelectionMode ? (
                             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <TouchableOpacity onPress={() => setSelectedRoutineIds(new Set())}>
-                                    <Text style={{ color: colors.text.secondary, fontSize: 16 }}>Cancel</Text>
+                                <TouchableOpacity
+                                    style={[styles.selectionButton, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
+                                    onPress={() => setSelectedRoutineIds(new Set())}
+                                >
+                                    <Text style={[styles.selectionButtonText, { color: colors.text.primary }]}>Cancel</Text>
                                 </TouchableOpacity>
-                                <Text style={[styles.modalTitle, { color: colors.text.primary, fontSize: 18 }]}>
-                                    {selectedRoutineIds.size} Selected
+                                <Text style={[styles.selectionTitle, { color: colors.text.primary }]}>
+                                    {selectedRoutineIds.size} selected
                                 </Text>
-                                <TouchableOpacity onPress={handleBulkDelete}>
-                                    <Ionicons name="trash" size={24} color={colors.status.error} />
+                                <TouchableOpacity
+                                    style={[styles.selectionButton, { backgroundColor: colors.tint.redBg, borderColor: colors.tint.redBorder }]}
+                                    onPress={handleBulkDelete}
+                                >
+                                    <Ionicons name="trash" size={16} color={colors.tint.redText} />
+                                    <Text style={[styles.selectionButtonText, { color: colors.tint.redText }]}>Delete</Text>
                                 </TouchableOpacity>
                             </View>
                         ) : (
@@ -702,14 +664,16 @@ export default function RoutinesScreen() {
                                         {selectedProgram?.name}
                                     </Text>
                                     <Text style={[styles.modalSubtitle, { color: colors.text.tertiary }]}>
-                                        {modalRoutines.length} Workouts
+                                        {modalRoutines.length} workouts
                                     </Text>
                                 </View>
                                 <TouchableOpacity
-                                    style={[styles.closeButton, { backgroundColor: colors.background.card }]}
+                                    style={[styles.closeButton, { backgroundColor: colors.background.elevated }]}
                                     onPress={() => setSelectedProgram(null)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Close program"
                                 >
-                                    <Ionicons name="close" size={24} color={colors.text.primary} />
+                                    <Ionicons name="close" size={22} color={colors.text.primary} />
                                 </TouchableOpacity>
                             </>
                         )}
@@ -724,19 +688,17 @@ export default function RoutinesScreen() {
                         windowSize={3}
                         removeClippedSubviews={true}
                         renderItem={({ item: routine }) => (
-                            <View style={{ marginBottom: 16 }}>
-                                <RoutineCard
-                                    item={routine}
-                                    analytics={routineAnalytics[routine.name]}
-                                    isSelectable={true}
-                                    isSelectionMode={isSelectionMode}
-                                    isSelected={selectedRoutineIds.has(routine.id)}
-                                    onToggleSelection={toggleSelection}
-                                    onDelete={setDeleteId}
-                                    onPin={togglePinRoutine}
-                                    onStartWorkout={handleStartWorkout}
-                                />
-                            </View>
+                            <RoutineCard
+                                item={routine}
+                                analytics={routineAnalytics[routine.name]}
+                                isSelectable={true}
+                                isSelectionMode={isSelectionMode}
+                                isSelected={selectedRoutineIds.has(routine.id)}
+                                onToggleSelection={toggleSelection}
+                                onDelete={setDeleteId}
+                                onPin={togglePinRoutine}
+                                onStartWorkout={handleStartWorkout}
+                            />
                         )}
                     />
                 </View>
@@ -749,23 +711,26 @@ export default function RoutinesScreen() {
                 onRequestClose={() => setDeleteId(null)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.confirmModal, { backgroundColor: colors.background.elevated }]}>
-                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete Routine?</Text>
+                    <View style={[styles.confirmModal, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                        <View style={[styles.confirmIcon, { backgroundColor: colors.tint.redBg }]}>
+                            <Ionicons name="trash-outline" size={22} color={colors.tint.redText} />
+                        </View>
+                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete routine?</Text>
                         <Text style={[styles.confirmText, { color: colors.text.secondary }]}>
                             This action cannot be undone.
                         </Text>
                         <View style={styles.confirmButtons}>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.background.card }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                                 onPress={() => setDeleteId(null)}
                             >
                                 <Text style={[styles.confirmButtonText, { color: colors.text.primary }]}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.accent.warning }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.tint.redBg, borderColor: colors.tint.redBorder }]}
                                 onPress={confirmDelete}
                             >
-                                <Text style={[styles.confirmButtonText, { color: colors.text.inverse }]}>Delete</Text>
+                                <Text style={[styles.confirmButtonText, { color: colors.tint.redText }]}>Delete</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -779,23 +744,26 @@ export default function RoutinesScreen() {
                 onRequestClose={() => setDeleteProgramId(null)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.confirmModal, { backgroundColor: colors.background.elevated }]}>
-                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete Program?</Text>
+                    <View style={[styles.confirmModal, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                        <View style={[styles.confirmIcon, { backgroundColor: colors.tint.redBg }]}>
+                            <Ionicons name="trash-outline" size={22} color={colors.tint.redText} />
+                        </View>
+                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete program?</Text>
                         <Text style={[styles.confirmText, { color: colors.text.secondary }]}>
                             All workouts in this program will be removed.
                         </Text>
                         <View style={styles.confirmButtons}>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.background.card }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                                 onPress={() => setDeleteProgramId(null)}
                             >
                                 <Text style={[styles.confirmButtonText, { color: colors.text.primary }]}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.accent.warning }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.tint.redBg, borderColor: colors.tint.redBorder }]}
                                 onPress={handleConfirmDeleteProgram}
                             >
-                                <Text style={[styles.confirmButtonText, { color: colors.text.inverse }]}>Delete Program</Text>
+                                <Text style={[styles.confirmButtonText, { color: colors.tint.redText }]}>Delete program</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -832,20 +800,21 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
     },
     greeting: {
         fontSize: 14,
-        marginBottom: 4,
+        marginBottom: 2,
     },
     title: {
-        fontSize: 28,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
     },
-    headerStats: {
+    headerActions: {
         flexDirection: 'row',
-        gap: 8,
+        alignItems: 'center',
+        minHeight: 46,
+        gap: 12,
     },
     statBadge: {
         flexDirection: 'row',
@@ -859,76 +828,77 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
     },
+    createButton: {
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     scrollContent: {
-        paddingBottom: 100,
+        paddingBottom: 40,
+    },
+    iconTile: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     statsRow: {
         flexDirection: 'row',
         paddingHorizontal: spacing.xl,
         gap: spacing.md,
-        marginBottom: spacing.xl,
+        marginBottom: spacing.md,
     },
     statCard: {
         flex: 1,
-        borderRadius: 16,
-        overflow: 'hidden',
-    },
-    statCardGradient: {
-        padding: spacing.md,
+        flexDirection: 'row',
         alignItems: 'center',
+        gap: 10,
+        padding: 12,
+        borderRadius: 22,
+        borderWidth: 1,
     },
     statValue: {
-        fontSize: 24,
-        fontWeight: '800',
-        marginTop: 8,
+        fontFamily: fonts.heading,
+        fontSize: 22,
+        lineHeight: 26,
     },
     statLabel: {
         fontSize: 12,
-        marginTop: 4,
     },
     sectionHeaderContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        marginTop: spacing.lg,
+        marginTop: spacing.xl,
         marginBottom: spacing.md,
-        gap: 12,
     },
     sectionTitle: {
+        fontFamily: fonts.heading,
         fontSize: 18,
-        fontWeight: '700',
-    },
-    sectionLine: {
-        flex: 1,
-        height: 1,
-        opacity: 0.2,
     },
     listContainer: {
         paddingHorizontal: spacing.xl,
-        gap: 12,
     },
-    emptyStateContainer: {
+    emptyState: {
         marginHorizontal: spacing.xl,
-        marginVertical: spacing.xl,
-    },
-    emptyStateGradient: {
         padding: spacing.xl,
-        borderRadius: 24,
+        borderRadius: 26,
+        borderWidth: 1,
         alignItems: 'center',
     },
-    emptyStateIconContainer: {
-        width: 120,
-        height: 120,
-        borderRadius: 60,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+    emptyStateIcon: {
+        width: 72,
+        height: 72,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: spacing.lg,
     },
     emptyStateTitle: {
-        fontSize: 24,
-        fontWeight: '700',
-        marginBottom: spacing.sm,
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        marginBottom: spacing.xs,
     },
     emptyStateSubtitle: {
         fontSize: 14,
@@ -940,118 +910,59 @@ const styles = StyleSheet.create({
         gap: spacing.md,
     },
     emptyStateButton: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.md,
-        borderRadius: 30,
+        justifyContent: 'center',
+        height: 48,
+        borderRadius: 24,
         gap: 8,
     },
     emptyStateButtonText: {
-        color: '#fff',
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    quickStartBanner: {
-        marginHorizontal: spacing.xl,
-        marginBottom: spacing.xl,
-        borderRadius: 16,
-        overflow: 'hidden',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
-        elevation: 6,
-    },
-    quickStartGradient: {
-        padding: 4,
-    },
-    quickStartContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        gap: 16,
-    },
-    quickStartIconContainer: {
-        width: 52,
-        height: 52,
-        borderRadius: 26,
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    quickStartTextContainer: {
-        flex: 1,
-    },
-    quickStartTitle: {
-        fontSize: 18,
+        fontSize: 15,
         fontWeight: '700',
-        color: '#fff',
-        marginBottom: 2,
     },
-    quickStartSubtitle: {
-        fontSize: 13,
-        color: 'rgba(255,255,255,0.9)',
-    },
-    quickStartArrow: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    fabContainer: {
-        position: 'absolute',
-        bottom: 24,
-        right: 24,
-        alignItems: 'flex-end',
-    },
-    fabMenu: {
-        alignItems: 'flex-end',
-        marginBottom: 16,
-        gap: 12,
-    },
-    fabAction: {
-        borderRadius: 30,
+    createLayer: {
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 100,
+        elevation: 100,
+        justifyContent: 'flex-end',
         overflow: 'hidden',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 5,
     },
-    fabActionGradient: {
+    createBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.6)',
+    },
+    createSheet: {
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        paddingHorizontal: spacing.xl,
+        paddingTop: spacing.xl,
+        paddingBottom: spacing.md,
+    },
+    createTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        marginBottom: spacing.sm,
+    },
+    createRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        gap: 8,
+        gap: 12,
+        paddingVertical: 10,
     },
-    fabActionLabel: {
-        color: '#fff',
-        fontSize: 14,
+    createLabel: {
+        fontSize: 16,
         fontWeight: '600',
     },
-    fab: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        overflow: 'hidden',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
-        elevation: 10,
-    },
-    fabGradient: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
+    createHint: {
+        fontSize: 13,
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: spacing.xl,
@@ -1059,12 +970,21 @@ const styles = StyleSheet.create({
     confirmModal: {
         width: '100%',
         padding: spacing.xl,
-        borderRadius: 24,
+        borderRadius: 26,
+        borderWidth: 1,
         alignItems: 'center',
     },
+    confirmIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: spacing.md,
+    },
     confirmTitle: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: 'bold',
         marginBottom: spacing.sm,
     },
     confirmText: {
@@ -1080,13 +1000,15 @@ const styles = StyleSheet.create({
     },
     confirmButton: {
         flex: 1,
-        paddingVertical: spacing.md,
-        borderRadius: 12,
+        height: 48,
+        borderRadius: 24,
+        borderWidth: 1,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     confirmButtonText: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 15,
+        fontWeight: '700',
     },
     programModalContainer: {
         flex: 1,
@@ -1095,25 +1017,42 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        paddingBottom: 20,
+        gap: 12,
+        paddingHorizontal: spacing.xl,
+        paddingTop: modalTopPadding,
+        paddingBottom: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(150,150,150,0.1)',
     },
     modalTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
+        fontFamily: fonts.heading,
+        fontSize: 22,
     },
     modalSubtitle: {
         fontSize: 14,
         marginTop: 2,
     },
     closeButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    selectionTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 18,
+    },
+    selectionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        height: 44,
+        paddingHorizontal: 16,
+        borderRadius: 22,
+        borderWidth: 1,
+    },
+    selectionButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
     },
 });

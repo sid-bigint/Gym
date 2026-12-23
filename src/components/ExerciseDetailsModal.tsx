@@ -1,11 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, Modal, ScrollView, TouchableOpacity, StyleSheet, Dimensions, FlatList, Animated } from 'react-native';
+import { View, Text, Modal, ScrollView, TouchableOpacity, StyleSheet, Dimensions, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../store/useTheme';
-import { spacing, borderRadius } from '../constants/theme';
+import { fonts, spacing, borderRadius, modalTopPadding } from '../constants/theme';
+import { EXERCISE_MEDIA_ATTRIBUTION, isGifUrl } from '../data/exerciseMedia';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+// Side padding of 20 plus the 1px tile border on each side.
+const SLIDE_WIDTH = SCREEN_WIDTH - 42;
 
 const Carousel = ({ images, colors }: any) => {
     const flatListRef = useRef<FlatList>(null);
@@ -32,7 +35,7 @@ const Carousel = ({ images, colors }: any) => {
 
     if (!images || images.length === 0) {
         return (
-            <View style={[styles.carouselContainer, { backgroundColor: colors.background.elevated, alignItems: 'center', justifyContent: 'center' }]}>
+            <View style={[styles.carouselContainer, { backgroundColor: colors.background.card, borderColor: colors.border.primary, alignItems: 'center', justifyContent: 'center' }]}>
                 <Ionicons name="image-outline" size={48} color={colors.text.tertiary} />
                 <Text style={{ marginTop: 8, color: colors.text.tertiary }}>No images available</Text>
             </View>
@@ -40,7 +43,7 @@ const Carousel = ({ images, colors }: any) => {
     }
 
     return (
-        <View style={styles.carouselContainer}>
+        <View style={[styles.carouselContainer, styles.carouselPhoto, { borderColor: colors.border.primary }]}>
             <FlatList
                 ref={flatListRef}
                 data={images}
@@ -49,7 +52,7 @@ const Carousel = ({ images, colors }: any) => {
                 showsHorizontalScrollIndicator={false}
                 keyExtractor={(_, index) => index.toString()}
                 renderItem={({ item }) => (
-                    <View style={[styles.carouselItem, { backgroundColor: colors.background.elevated }]}>
+                    <View style={styles.carouselItem}>
                         <Image
                             source={{ uri: item }}
                             style={styles.carouselImage}
@@ -59,12 +62,12 @@ const Carousel = ({ images, colors }: any) => {
                     </View>
                 )}
                 onMomentumScrollEnd={(ev) => {
-                    const index = Math.round(ev.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                    const index = Math.round(ev.nativeEvent.contentOffset.x / SLIDE_WIDTH);
                     setCurrentIndex(index);
                 }}
                 getItemLayout={(_, index) => ({
-                    length: SCREEN_WIDTH,
-                    offset: SCREEN_WIDTH * index,
+                    length: SLIDE_WIDTH,
+                    offset: SLIDE_WIDTH * index,
                     index,
                 })}
             />
@@ -90,40 +93,62 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
 
     if (!exercise) return null;
 
+    // Library exercises have [thumbnail, gif]: show the animated GIF here and keep the
+    // thumbnail for lists. Custom exercises just show whatever images they have.
+    const allImages: string[] = exercise.images || [];
+    const gifs = allImages.filter(isGifUrl);
+    const displayImages = gifs.length > 0 ? gifs : allImages;
+
     return (
         <Modal animationType="slide" presentationStyle="pageSheet" visible={visible} onRequestClose={onClose}>
             <View style={[styles.modalContainer, { backgroundColor: colors.background.primary }]}>
                 <View style={styles.modalHeader}>
-                    <TouchableOpacity onPress={onClose} style={styles.closeModalButton}>
-                        <Ionicons name="close" size={28} color={colors.text.primary} />
+                    <TouchableOpacity
+                        onPress={onClose}
+                        style={[styles.closeModalButton, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <Ionicons name="close" size={22} color={colors.text.primary} />
                     </TouchableOpacity>
-                    <Text style={[styles.modalTitle, { color: colors.text.primary }]} numberOfLines={1}>{exercise.name}</Text>
-                    <View style={{ width: 40 }} />
                 </View>
 
                 <ScrollView contentContainerStyle={styles.modalScroll}>
-                    <Carousel images={exercise.images} colors={colors} />
+                    <Carousel images={displayImages} colors={colors} />
+                    {gifs.length > 0 && (
+                        <Text style={[styles.attribution, { color: colors.text.tertiary }]}>
+                            {EXERCISE_MEDIA_ATTRIBUTION}
+                        </Text>
+                    )}
 
-                    <View style={styles.modalContent}>
-                        <View style={styles.tagsContainer}>
-                            <View style={[styles.modalBadge, { backgroundColor: colors.accent.secondary }]}>
-                                <Text style={[styles.modalBadgeText, { color: colors.text.secondary }]}>{exercise.muscleGroup}</Text>
-                            </View>
-                            <View style={[styles.modalBadge, { backgroundColor: colors.background.elevated }]}>
-                                <Text style={[styles.modalBadgeText, { color: colors.text.secondary }]}>{exercise.type}</Text>
-                            </View>
+                    <Text style={[styles.modalTitle, { color: colors.text.primary }]}>{exercise.name}</Text>
+                    <View style={styles.tagsContainer}>
+                        <View style={[styles.modalBadge, { backgroundColor: colors.tint.accentBg }]}>
+                            <Text style={[styles.modalBadgeText, { color: colors.tint.accentText }]}>{exercise.muscleGroup}</Text>
                         </View>
+                        <View style={[styles.modalBadge, { backgroundColor: colors.tint.blueBg }]}>
+                            <Text style={[styles.modalBadgeText, { color: colors.tint.blueText }]}>{exercise.type}</Text>
+                        </View>
+                        {!!exercise.target && (
+                            <View style={[styles.modalBadge, { backgroundColor: colors.tint.orangeBg }]}>
+                                <Text style={[styles.modalBadgeText, { color: colors.tint.orangeText }]}>{exercise.target}</Text>
+                            </View>
+                        )}
+                    </View>
 
-                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Instructions</Text>
+                    <View style={[styles.stepsCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>How to do it</Text>
                         {exercise.instructions && exercise.instructions.length > 0 ? (
                             exercise.instructions.map((inst: string, idx: number) => (
                                 <View key={idx} style={styles.instructionStep}>
-                                    <Text style={[styles.stepNumber, { color: colors.accent.primary }]}>{idx + 1}</Text>
+                                    <View style={[styles.stepBadge, { backgroundColor: idx === 0 ? colors.accent.primary : colors.background.elevated }]}>
+                                        <Text style={[styles.stepNumber, { color: idx === 0 ? colors.text.inverse : colors.text.primary }]}>{idx + 1}</Text>
+                                    </View>
                                     <Text style={[styles.instructionText, { color: colors.text.secondary }]}>{inst}</Text>
                                 </View>
                             ))
                         ) : (
-                            <Text style={{ color: colors.text.secondary }}>No instructions provided.</Text>
+                            <Text style={[styles.noInstructions, { color: colors.text.tertiary }]}>No instructions provided.</Text>
                         )}
                     </View>
                 </ScrollView>
@@ -139,31 +164,38 @@ const styles = StyleSheet.create({
     modalHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: spacing.md,
-        paddingTop: spacing.lg,
+        paddingHorizontal: spacing.xl,
+        paddingTop: modalTopPadding,
+        paddingBottom: spacing.md,
     },
     closeModalButton: {
-        padding: 8,
-    },
-    modalTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        flex: 1,
-        textAlign: 'center',
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     modalScroll: {
+        paddingHorizontal: spacing.xl,
         paddingBottom: 40,
     },
     carouselContainer: {
-        width: SCREEN_WIDTH,
-        height: 300,
-        marginBottom: spacing.lg,
+        width: SCREEN_WIDTH - 40,
+        height: 320,
+        borderRadius: 30,
+        borderWidth: 1,
+        overflow: 'hidden',
         position: 'relative',
     },
+    // The library GIFs have a white background, so the tile is white in both themes.
+    carouselPhoto: {
+        backgroundColor: '#FFFFFF',
+    },
     carouselItem: {
-        width: SCREEN_WIDTH,
-        height: 300,
+        width: SLIDE_WIDTH,
+        height: 318,
+        padding: spacing.md,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -184,41 +216,65 @@ const styles = StyleSheet.create({
         height: 8,
         borderRadius: 4,
     },
-    modalContent: {
-        paddingHorizontal: spacing.xl,
+    attribution: {
+        textAlign: 'center',
+        fontSize: 11,
+        marginTop: spacing.sm,
+    },
+    modalTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
+        marginTop: 14,
     },
     tagsContainer: {
         flexDirection: 'row',
-        gap: spacing.md,
-        marginBottom: spacing.xl,
+        flexWrap: 'wrap',
+        gap: spacing.sm,
+        marginTop: 10,
+        marginBottom: 14,
     },
     modalBadge: {
         paddingHorizontal: spacing.md,
         paddingVertical: 6,
-        borderRadius: borderRadius.md,
+        borderRadius: borderRadius.full,
     },
     modalBadgeText: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '600',
     },
+    stepsCard: {
+        borderWidth: 1,
+        borderRadius: 26,
+        padding: spacing.lg,
+        gap: spacing.md,
+    },
     sectionHeader: {
-        fontSize: 20,
-        fontWeight: '800',
-        marginBottom: spacing.md,
+        fontFamily: fonts.heading,
+        fontSize: 18,
     },
     instructionStep: {
         flexDirection: 'row',
-        marginBottom: spacing.lg,
+        alignItems: 'flex-start',
+        gap: spacing.md,
+    },
+    stepBadge: {
+        minWidth: 26,
+        height: 26,
+        borderRadius: 13,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     stepNumber: {
-        fontSize: 18,
-        fontWeight: '800',
-        width: 30,
-        marginRight: 8,
+        fontSize: 13,
+        fontWeight: '700',
     },
     instructionText: {
         flex: 1,
-        fontSize: 16,
-        lineHeight: 24,
-    }
+        fontSize: 15,
+        lineHeight: 23,
+    },
+    noInstructions: {
+        fontSize: 14,
+    },
 });
