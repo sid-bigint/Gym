@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ImageBackground } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../store/useTheme';
-import { borderRadius, shadows } from '../constants/theme';
+import { fonts } from '../constants/theme';
 
 interface ProgramCardProps {
     item: any;
@@ -14,54 +14,79 @@ interface ProgramCardProps {
 export const ProgramCard = React.memo(function ProgramCard({ item, onSelect, onDelete }: ProgramCardProps) {
     const { colors } = useTheme();
 
+    const count = item.routines.length;
+    const countLabel = `${count} ${count === 1 ? 'workout' : 'workouts'} inside`;
+
+    // No photo: flat card in the same layout as the other rows
+    if (!item.bundle?.image) {
+        return (
+            <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => onSelect(item)}
+                style={[styles.card, styles.flatCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+            >
+                <View style={[styles.iconTile, { backgroundColor: colors.tint.purpleBg }]}>
+                    <Ionicons name="albums" size={20} color={colors.tint.purpleText} />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.flatTitle, { color: colors.text.primary }]} numberOfLines={2}>{item.name}</Text>
+                    <Text style={[styles.cardSubtitle, { color: colors.text.tertiary }]}>{countLabel}</Text>
+                </View>
+                <TouchableOpacity
+                    style={[styles.programDeleteBtn, { backgroundColor: colors.tint.redBg }]}
+                    onPress={() => onDelete(item.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete program"
+                >
+                    <Ionicons name="trash-outline" size={18} color={colors.tint.redText} />
+                </TouchableOpacity>
+                <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+        );
+    }
+
     return (
         <TouchableOpacity
             activeOpacity={0.9}
             onPress={() => onSelect(item)}
-            style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary, height: 160 }]}
+            style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary, height: 170 }]}
         >
-            {item.bundle?.image ? (
-                <ImageBackground
-                    source={{ uri: item.bundle.image }}
-                    style={StyleSheet.absoluteFill}
-                >
-                    <LinearGradient
-                        colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.8)']}
-                        style={StyleSheet.absoluteFill}
-                    />
-                </ImageBackground>
-            ) : (
+            <ImageBackground
+                source={{ uri: item.bundle.image }}
+                style={StyleSheet.absoluteFill}
+            >
+                {/* Keeps the white text readable on the photo */}
                 <LinearGradient
-                    colors={item.bundle?.gradient || [colors.accent.primary, colors.accent.secondary]}
+                    colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.8)']}
                     style={StyleSheet.absoluteFill}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
                 />
-            )}
+            </ImageBackground>
 
-            <View style={[styles.cardContent, { justifyContent: 'flex-end', height: '100%' }]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'auto' }}>
-                    <View style={styles.officialBadge}>
+            <View style={styles.photoContent}>
+                <View style={styles.photoTopRow}>
+                    <View style={styles.programBadge}>
                         <Ionicons name="albums" size={12} color="#fff" />
-                        <Text style={styles.officialText}>PROGRAM</Text>
+                        <Text style={styles.programBadgeText}>Program</Text>
                     </View>
 
                     {/* Program Delete Button */}
                     <TouchableOpacity
-                        style={[styles.programDeleteBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+                        style={[styles.programDeleteBtn, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
                         onPress={() => onDelete(item.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete program"
                     >
-                        <Ionicons name="trash-outline" size={18} color="#FF3B30" />
+                        <Ionicons name="trash-outline" size={18} color="#fff" />
                     </TouchableOpacity>
                 </View>
 
-                <Text style={[styles.cardTitle, { color: '#fff', fontSize: 22 }]}>{item.name}</Text>
-                <Text style={[styles.cardSubtitle, { color: 'rgba(255,255,255,0.8)' }]}>
-                    {item.routines.length} Workouts Inside
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-                    <Text style={{ color: colors.accent.primary, fontWeight: '600', marginRight: 4 }}>View Workouts</Text>
-                    <Ionicons name="arrow-forward" size={16} color={colors.accent.primary} />
+                <Text style={styles.photoTitle} numberOfLines={2}>{item.name}</Text>
+                <View style={styles.photoBottomRow}>
+                    <Text style={[styles.cardSubtitle, { color: 'rgba(255,255,255,0.85)' }]}>{countLabel}</Text>
+                    <View style={styles.viewRow}>
+                        <Text style={styles.viewText}>View workouts</Text>
+                        <Ionicons name="arrow-forward" size={16} color="#fff" />
+                    </View>
                 </View>
             </View>
         </TouchableOpacity>
@@ -70,43 +95,81 @@ export const ProgramCard = React.memo(function ProgramCard({ item, onSelect, onD
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: borderRadius.lg,
+        borderRadius: 22,
         marginBottom: 12,
-        ...shadows.sm,
         overflow: 'hidden',
         borderWidth: 1,
     },
-    cardContent: {
-        padding: 16,
-    },
-    officialBadge: {
+    flatCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
+        gap: 12,
+        padding: 14,
     },
-    officialText: {
-        color: '#fff',
-        fontSize: 10,
-        fontWeight: 'bold',
-        marginLeft: 4,
-        letterSpacing: 1,
-    },
-    programDeleteBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+    iconTile: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    cardTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        marginBottom: 4,
+    flatTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 17,
+    },
+    photoContent: {
+        flex: 1,
+        padding: 16,
+    },
+    photoTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 'auto',
+    },
+    programBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+    },
+    programBadgeText: {
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    programDeleteBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    photoTitle: {
+        color: '#fff',
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        marginBottom: 2,
+    },
+    photoBottomRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    viewRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    viewText: {
+        color: '#fff',
+        fontSize: 14,
+        fontWeight: '600',
     },
     cardSubtitle: {
-        fontSize: 14,
+        fontSize: 13,
     },
 });

@@ -200,8 +200,8 @@ type Slot = {
 
 const SLOTS: Slot[] = [
     { id: 'morning',   hour: 7,  minute: 30, pool: MORNING,   channelId: 'fitness-reminders', color: '#F59E0B' },
-    { id: 'midday',    hour: 12, minute: 15, pool: MIDDAY,    channelId: 'meal-reminders',    color: '#10B981' },
-    { id: 'afternoon', hour: 15, minute: 0,  pool: AFTERNOON, channelId: 'meal-reminders',    color: '#10B981' },
+    { id: 'midday',    hour: 12, minute: 15, pool: MIDDAY,    channelId: 'meal-reminders',    color: '#14181D' },
+    { id: 'afternoon', hour: 15, minute: 0,  pool: AFTERNOON, channelId: 'meal-reminders',    color: '#14181D' },
     { id: 'evening',   hour: 18, minute: 30, pool: EVENING,   channelId: 'fitness-reminders', color: '#3B82F6' },
     { id: 'night',     hour: 21, minute: 0,  pool: NIGHT,     channelId: 'meal-reminders',    color: '#8B5CF6' },
 ];
@@ -230,7 +230,7 @@ async function setupChannels() {
         vibrationPattern: [0, 200, 100, 200],
         enableVibrate: true,
         enableLights: true,
-        lightColor: '#10B981',
+        lightColor: '#14181D',
         showBadge: true,
         sound: 'default',
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,

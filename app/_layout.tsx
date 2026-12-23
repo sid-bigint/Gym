@@ -8,6 +8,11 @@ import { useAlertStore } from "../src/store/useAlertStore";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useUserStore } from "../src/store/useUserStore";
 import { CloudSyncService } from "../src/services/cloudSyncService";
+import { askWhichDataToKeep } from "../src/services/accountDataPrompt";
+import { useFonts } from "expo-font";
+import { SpaceGrotesk_500Medium } from "@expo-google-fonts/space-grotesk/500Medium";
+import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
+import { useTheme } from "../src/store/useTheme";
 
 import { registerWidgetTaskHandler } from 'react-native-android-widget';
 import { widgetTaskHandler } from '../src/widgets/WidgetTaskHandler';
@@ -28,6 +33,8 @@ export default function RootLayout() {
   const loadUser = useUserStore((s) => s.loadUser);
   const loadAuthState = useAuthStore((s) => s.loadAuthState);
   const [isReady, setIsReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_500Medium, SpaceGrotesk_700Bold });
+  const { colors } = useTheme();
 
   useWorkoutNotification();
 
@@ -42,10 +49,11 @@ export default function RootLayout() {
         await initDatabase();
         console.log('Database initialized');
 
-        await CloudSyncService.restoreFromCloudIfLocalEmpty();
+        const account = await CloudSyncService.prepareAccount({ alreadySignedIn: true });
 
         await loadUser();
         console.log('User loaded');
+        if (account === 'ask') askWhichDataToKeep();
 
         // Schedule daily reminders (runs once per day, no-ops if already done)
         initDailyReminders().catch(() => {});
@@ -62,13 +70,14 @@ export default function RootLayout() {
     init();
   }, []);
 
-  if (!isReady) {
+  // Wait for the heading font too (a load error just falls back to the system font).
+  if (!isReady || (!fontsLoaded && !fontError)) {
     return null;
   }
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background.primary } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="auth/login" />
         <Stack.Screen name="onboarding" />

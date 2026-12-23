@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Image } from 'react-native';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { useTheme } from '../../src/store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
-import { spacing } from '../../src/constants/theme';
+import { fonts, spacing } from '../../src/constants/theme';
 
 export default function ProgramDetailsScreen() {
     const { colors } = useTheme();
@@ -97,36 +97,44 @@ export default function ProgramDetailsScreen() {
                 headerTintColor: 'white',
             }} />
 
-            <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-                <View style={styles.heroContainer}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+                <View style={[styles.heroContainer, { backgroundColor: colors.background.elevated }]}>
+                    {(bundle as any).image && (
+                        <Image
+                            source={{ uri: (bundle as any).image }}
+                            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+                            resizeMode="cover"
+                        />
+                    )}
+                    {/* Dark overlay keeps the white text readable on any photo */}
                     <LinearGradient
-                        colors={bundle.gradient as any}
+                        colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0.9)']}
                         style={styles.heroGradient}
                         start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
+                        end={{ x: 0, y: 1 }}
                     >
                         <View style={styles.heroContent}>
                             <View style={[styles.levelBadge, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
                                 <Text style={styles.levelText}>{bundle.level}</Text>
                             </View>
                             <Text style={styles.heroTitle}>{bundle.name}</Text>
-                            <Text style={styles.heroType}>{bundle.type} Series</Text>
+                            <Text style={styles.heroType}>{bundle.type} series</Text>
                         </View>
                     </LinearGradient>
                 </View>
 
-                <View style={styles.contentContainer}>
+                <View style={[styles.contentContainer, { backgroundColor: colors.background.primary }]}>
                     <View style={[styles.statsRow, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                         <View style={styles.statItem}>
                             <Ionicons name="calendar-outline" size={20} color={colors.text.tertiary} />
-                            <Text style={[styles.statValue, { color: colors.text.primary }]}>{bundle.routines.length} Days</Text>
-                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Per Rotation</Text>
+                            <Text style={[styles.statValue, { color: colors.text.primary }]}>{bundle.routines.length} days</Text>
+                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Per rotation</Text>
                         </View>
                         <View style={[styles.dividerVertical, { backgroundColor: colors.border.primary }]} />
                         <View style={styles.statItem}>
                             <Ionicons name="barbell-outline" size={20} color={colors.text.tertiary} />
                             <Text style={[styles.statValue, { color: colors.text.primary }]}>{bundleDetails.totalExercises}</Text>
-                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Total Exercises</Text>
+                            <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>Total exercises</Text>
                         </View>
                         <View style={[styles.dividerVertical, { backgroundColor: colors.border.primary }]} />
                         <View style={styles.statItem}>
@@ -137,14 +145,14 @@ export default function ProgramDetailsScreen() {
                     </View>
 
                     <View style={styles.section}>
-                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>About this Program</Text>
+                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>About this program</Text>
                         <Text style={[styles.descriptionText, { color: colors.text.secondary }]}>
                             {bundle.description}
                         </Text>
                     </View>
 
                     <View style={styles.section}>
-                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Target Muscles</Text>
+                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Target muscles</Text>
                         <View style={styles.tagContainer}>
                             {bundleDetails.muscleTags.map(m => (
                                 <View key={m} style={[styles.tag, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
@@ -155,13 +163,13 @@ export default function ProgramDetailsScreen() {
                     </View>
 
                     <View style={styles.section}>
-                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Workout Schedule</Text>
+                        <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>Workout schedule</Text>
                         <View style={{ gap: 12 }}>
                             {bundleDetails.routineCards.map((routine) => (
                                 <View key={routine.key} style={[styles.routineCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                     <View style={styles.routineHeader}>
-                                        <View style={[styles.dayBadge, { backgroundColor: colors.accent.primary + '15' }]}>
-                                            <Text style={[styles.dayText, { color: colors.accent.primary }]}>{routine.dayLabel}</Text>
+                                        <View style={[styles.dayBadge, { backgroundColor: colors.tint.accentBg }]}>
+                                            <Text style={[styles.dayText, { color: colors.tint.accentText }]}>{routine.dayLabel}</Text>
                                         </View>
                                         <Text style={[styles.routineName, { color: colors.text.primary }]}>{routine.name}</Text>
                                     </View>
@@ -185,12 +193,12 @@ export default function ProgramDetailsScreen() {
                     <Text style={[styles.actionSubtitle, { color: colors.text.tertiary }]}>{bundle.routines.length} routines will be added</Text>
                 </View>
                 <TouchableOpacity
-                    style={[styles.addButton, { backgroundColor: colors.accent.primary }]}
+                    style={[styles.addButton, { backgroundColor: colors.accent.primary, opacity: isAdding ? 0.7 : 1 }]}
                     onPress={handleAddToLibrary}
                     disabled={isAdding}
                 >
-                    <Text style={styles.addButtonText}>{isAdding ? "Adding..." : "Add to Library"}</Text>
-                    <Ionicons name="add" size={20} color="white" />
+                    <Text style={[styles.addButtonText, { color: colors.text.inverse }]}>{isAdding ? "Adding..." : "Add to library"}</Text>
+                    <Ionicons name="add" size={20} color={colors.text.inverse} />
                 </TouchableOpacity>
             </View>
         </View>
@@ -202,57 +210,53 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     heroContainer: {
-        height: 300,
+        height: 320,
         width: '100%',
     },
     heroGradient: {
         flex: 1,
         padding: spacing.xl,
+        paddingBottom: 48, // clears the rounded content sheet that overlaps the photo
         justifyContent: 'flex-end',
     },
     heroContent: {
-        gap: 8,
+        gap: 4,
     },
     levelBadge: {
         alignSelf: 'flex-start',
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 100,
+        borderRadius: 999,
         marginBottom: 4,
     },
     levelText: {
         color: 'white',
         fontWeight: '700',
         fontSize: 12,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
     },
     heroTitle: {
         color: 'white',
-        fontSize: 32,
-        fontWeight: '800',
-        lineHeight: 38,
-        textShadowColor: 'rgba(0,0,0,0.3)',
-        textShadowOffset: { width: 0, height: 2 },
-        textShadowRadius: 10,
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
     },
     heroType: {
         color: 'rgba(255,255,255,0.9)',
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 15,
+        fontWeight: '500',
     },
     contentContainer: {
         padding: spacing.xl,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        marginTop: -24,
-        backgroundColor: 'transparent',
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        marginTop: -28,
         gap: 24,
     },
     statsRow: {
         flexDirection: 'row',
-        padding: 16,
-        borderRadius: 16,
+        paddingVertical: 16,
+        paddingHorizontal: 8,
+        borderRadius: 24,
         borderWidth: 1,
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -264,27 +268,27 @@ const styles = StyleSheet.create({
     },
     dividerVertical: {
         width: 1,
-        height: 30,
+        height: 32,
     },
     statValue: {
-        fontSize: 16,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 17,
     },
     statLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        textTransform: 'uppercase',
+        fontSize: 12,
+        textAlign: 'center',
     },
     section: {
         gap: 12,
     },
     sectionHeader: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: '700',
+        lineHeight: 26,
     },
     descriptionText: {
         fontSize: 15,
-        lineHeight: 24,
+        lineHeight: 23,
     },
     tagContainer: {
         flexDirection: 'row',
@@ -292,18 +296,18 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     tag: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 10,
+        paddingHorizontal: 16,
+        paddingVertical: 9,
+        borderRadius: 999,
         borderWidth: 1,
     },
     tagText: {
-        fontWeight: '600',
-        fontSize: 13,
+        fontWeight: '500',
+        fontSize: 14,
     },
     routineCard: {
         padding: 16,
-        borderRadius: 16,
+        borderRadius: 24,
         borderWidth: 1,
     },
     routineHeader: {
@@ -313,18 +317,20 @@ const styles = StyleSheet.create({
         marginBottom: 12,
     },
     dayBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
+        minHeight: 40,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     dayText: {
-        fontWeight: '800',
-        fontSize: 11,
-        textTransform: 'uppercase',
+        fontFamily: fonts.heading,
+        fontSize: 13,
     },
     routineName: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        lineHeight: 22,
         flex: 1,
     },
     exerciseList: {
@@ -332,15 +338,16 @@ const styles = StyleSheet.create({
         paddingLeft: 4,
     },
     exerciseItem: {
-        fontSize: 13,
-        lineHeight: 20,
+        fontSize: 14,
+        lineHeight: 21,
     },
     actionBar: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        padding: 20,
+        paddingHorizontal: 20,
+        paddingTop: 14,
         paddingBottom: Platform.OS === 'ios' ? 34 : 20,
         borderTopWidth: 1,
         flexDirection: 'row',
@@ -348,22 +355,22 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     actionTitle: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 17,
     },
     actionSubtitle: {
-        fontSize: 12,
+        fontSize: 13,
     },
     addButton: {
-        paddingHorizontal: 24,
-        paddingVertical: 14,
-        borderRadius: 16,
+        height: 52,
+        paddingHorizontal: 22,
+        borderRadius: 26,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 8,
     },
     addButtonText: {
-        color: 'white',
         fontWeight: '700',
         fontSize: 16,
     }

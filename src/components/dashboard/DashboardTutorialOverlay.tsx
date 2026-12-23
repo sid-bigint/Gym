@@ -6,33 +6,31 @@ export { TutorialOverlay, type TourStepConfig } from './TutorialOverlay';
 
 import { TourStepConfig } from './TutorialOverlay';
 
-// Steps follow the exact top-to-bottom visual order of the Dashboard
+// Step numbers are tied to the TourHighlightWrapper checks in app/(tabs)/index.tsx
 export const DASHBOARD_TOUR_STEPS: TourStepConfig[] = [
   {
-    title: 'Your Dashboard',
+    title: 'Your home screen',
     description: 'This is your fitness hub. See your name, daily streak, and profile at a glance.',
     icon: 'home',
   },
   {
-    title: 'Nutrition & Weight',
-    description: 'Track your calories, macros, last workout, and log your weight — all in one place.',
+    title: 'Nutrition and weight',
+    description: 'Track your calories and macros, see your last lift, and log your weight. The Food tab has the full meal log.',
     icon: 'restaurant',
   },
   {
-    title: 'Muscle Recovery',
+    title: 'Muscle recovery',
     description: 'Your interactive muscle map shows fatigue and recovery levels after each workout.',
     icon: 'body',
   },
   {
-    title: 'Track Your Steps',
-    description: 'Tap "Health Steps" to sync your daily step count from Google Health Connect. You can track your daily steps right here!',
-    icon: 'footsteps',
-    interactive: true,
-    actionLabel: 'Tap "Health Steps" to try it',
+    title: 'Up next',
+    description: 'Your next workout waits here. Start it with one tap, or choose a routine if you have not set one up yet.',
+    icon: 'play-circle',
   },
   {
-    title: 'Workout History',
-    description: 'All your past workouts live here. Head to the Routines tab to start a new session!',
+    title: 'Workout history',
+    description: 'Your recent workouts show here. Open the Progress tab for all of them, or the Workouts tab to start a new session.',
     icon: 'barbell',
   },
 ];

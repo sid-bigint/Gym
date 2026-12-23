@@ -3,6 +3,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
 
 interface MacroCelebrationProps {
     visible: boolean;
@@ -47,12 +48,12 @@ export const MacroCelebration: React.FC<MacroCelebrationProps> = ({ visible, mes
                     backgroundColor: colors.background.elevated, 
                     transform: [{ translateY }, { scale }],
                     opacity,
-                    borderColor: colors.accent.primary
+                    borderColor: colors.tint.accentBorder
                 }
             ]}
         >
             <View style={[styles.iconBox, { backgroundColor: colors.accent.primary }]}>
-                <Ionicons name="trophy" size={20} color="#fff" />
+                <Ionicons name="trophy" size={20} color={colors.text.inverse} />
             </View>
             <Text style={[styles.message, { color: colors.text.primary }]}>{message}</Text>
         </Animated.View>
@@ -60,35 +61,7 @@ export const MacroCelebration: React.FC<MacroCelebrationProps> = ({ visible, mes
 };
 
 const styles = StyleSheet.create({
-    container: {
-        position: 'absolute',
-        top: 0,
-        left: 20,
-        right: 20,
-        height: 64,
-        borderRadius: 32,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        borderWidth: 2,
-        elevation: 15,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.4,
-        shadowRadius: 8,
-        zIndex: 2000,
-    },
-    iconBox: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 12,
-    },
-    message: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        flex: 1,
-    }
+    container: { position: 'absolute', top: 0, left: 20, right: 20, minHeight: 64, borderRadius: 22, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, zIndex: 2000 },
+    iconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    message: { fontFamily: fonts.heading, fontSize: 16, flex: 1 },
 });

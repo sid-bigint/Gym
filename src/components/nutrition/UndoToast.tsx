@@ -76,7 +76,8 @@ export const UndoToast: React.FC<UndoToastProps> = ({
             style={[
                 styles.container, 
                 { 
-                    backgroundColor: colors.background.elevated, 
+                    backgroundColor: colors.background.elevated,
+                    borderColor: colors.border.primary,
                     transform: [{ translateY }],
                     opacity
                 }
@@ -84,42 +85,20 @@ export const UndoToast: React.FC<UndoToastProps> = ({
             {...panResponder.panHandlers}
         >
             <Text style={[styles.message, { color: colors.text.primary }]}>{message}</Text>
-            <TouchableOpacity onPress={onUndo} style={styles.undoBtn}>
-                <Text style={[styles.undoText, { color: colors.accent.primary }]}>UNDO</Text>
+            <TouchableOpacity onPress={onUndo} style={[styles.undoBtn, { backgroundColor: colors.tint.accentBg }]}>
+                <Text style={[styles.undoText, { color: colors.tint.accentText }]}>Undo</Text>
             </TouchableOpacity>
         </Animated.View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        position: 'absolute',
-        bottom: 130,
-        left: 20,
-        right: 20,
-        height: 56,
-        borderRadius: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        elevation: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-        zIndex: 1000,
-    },
+    container: { position: 'absolute', bottom: 20, left: 20, right: 20, height: 60, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, zIndex: 1000 },
     message: {
         flex: 1,
         fontSize: 14,
         fontWeight: '600',
     },
-    undoBtn: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-    },
-    undoText: {
-        fontSize: 14,
-        fontWeight: 'bold',
-    }
+    undoBtn: { height: 44, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+    undoText: { fontSize: 14, fontWeight: '700' },
 });

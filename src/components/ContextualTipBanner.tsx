@@ -53,26 +53,27 @@ export function ContextualTipBanner({ tipKey, message, icon, accentColor }: Cont
 
     if (!visible) return null;
 
-    const accent = accentColor ?? colors.accent.primary;
+    const iconColor = accentColor ?? colors.tint.accentText;
+    const iconBg = accentColor ? accentColor + '22' : colors.tint.accentBg;
 
     return (
         <Animated.View style={[
             styles.banner,
             {
-                backgroundColor: colors.background.elevated,
+                backgroundColor: colors.background.card,
                 borderColor: colors.border.primary,
                 transform: [{ translateY }],
                 opacity,
             },
         ]}>
-            <View style={[styles.iconWrap, { backgroundColor: accent + '22' }]}>
-                <Ionicons name={icon as any} size={16} color={accent} />
+            <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
+                <Ionicons name={icon as any} size={20} color={iconColor} />
             </View>
             <Text style={[styles.message, { color: colors.text.secondary }]} numberOfLines={2}>
                 {message}
             </Text>
-            <TouchableOpacity onPress={hide} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name="close" size={15} color={colors.text.tertiary} />
+            <TouchableOpacity onPress={hide} hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}>
+                <Ionicons name="close" size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
         </Animated.View>
     );
@@ -82,31 +83,27 @@ const styles = StyleSheet.create({
     banner: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        marginHorizontal: 16,
-        marginBottom: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderRadius: 12,
+        gap: 12,
+        marginHorizontal: 20,
+        marginBottom: 12,
+        paddingLeft: 12,
+        paddingRight: 14,
+        paddingVertical: 12,
+        borderRadius: 22,
         borderWidth: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-        elevation: 2,
     },
     iconWrap: {
-        width: 30,
-        height: 30,
-        borderRadius: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
     },
     message: {
         flex: 1,
-        fontSize: 12,
-        lineHeight: 17,
+        fontSize: 13,
+        lineHeight: 18,
         fontWeight: '500',
     },
 });

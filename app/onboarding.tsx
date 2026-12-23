@@ -1,23 +1,20 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView,
     Platform, TouchableOpacity, Dimensions, Animated, Keyboard
 } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { useUserStore } from '../src/store/useUserStore';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { useTheme } from '../src/store/useTheme';
+import { borderRadius, fonts, getThemeColors } from '../src/constants/theme';
 import { ActivityLevel, FitnessGoal, UserProfile } from '../src/types';
 
-const { width, height } = Dimensions.get('window');
-
-// Premium Green Theme from Login
-const GREEN = '#22C55E';
-const GREEN_DIM = 'rgba(34,197,94,0.18)';
-const GREEN_BORDER = 'rgba(34,197,94,0.25)';
-const BG_DARK = '#080A0C';
+const { width } = Dimensions.get('window');
+const PAGE_PADDING = 20;
+const ITEM_WIDTH = 80; // One value in the scroll picker
 
 // Helper function to calculate targets locally
 function calculateUserTargets(profile: Partial<UserProfile>): Partial<UserProfile> {
@@ -68,12 +65,13 @@ function calculateUserTargets(profile: Partial<UserProfile>): Partial<UserProfil
 }
 
 const ScrollPicker = ({ value, onChange, min, max, unit, step = 1 }: { value: string, onChange: (val: string) => void, min: number, max: number, unit?: string, step?: number }) => {
+    const { colors } = useTheme();
+    const s = useMemo(() => createStyles(colors), [colors]);
     const items: number[] = [];
     for(let i=min; i<=max; i+=step) {
         items.push(Number(i.toFixed(1)));
     }
-    const ITEM_WIDTH = 80;
-    const padding = (width - 48 - ITEM_WIDTH) / 2; 
+    const padding = (width - PAGE_PADDING * 2 - ITEM_WIDTH) / 2;
 
     const numericValue = Number(value) || min;
     let initialIndex = 0;
@@ -87,7 +85,7 @@ const ScrollPicker = ({ value, onChange, min, max, unit, step = 1 }: { value: st
     });
     
     return (
-        <View style={{ height: 100, justifyContent: 'center', alignItems: 'center', marginVertical: 10, backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+        <View style={s.picker}>
             <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -103,35 +101,36 @@ const ScrollPicker = ({ value, onChange, min, max, unit, step = 1 }: { value: st
                 }}
             >
                 {items.map((val) => (
-                    <View key={val} style={{ width: ITEM_WIDTH, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ 
-                            fontSize: Math.abs(numericValue - val) <= (step/2) ? 36 : 20, 
-                            color: Math.abs(numericValue - val) <= (step/2) ? GREEN : 'rgba(255,255,255,0.2)', 
-                            fontWeight: '900' 
-                        }}>{val}</Text>
+                    <View key={val} style={s.pickerItem}>
+                        <Text style={[s.pickerText, Math.abs(numericValue - val) <= (step/2) && s.pickerTextActive]}>{val}</Text>
                     </View>
                 ))}
             </ScrollView>
-            <View style={{ position: 'absolute', pointerEvents: 'none', width: ITEM_WIDTH, height: 60, borderTopWidth: 2, borderBottomWidth: 2, borderColor: GREEN }} />
-            {unit && <Text style={{ position: 'absolute', right: 20, color: GREEN, fontWeight: '700' }}>{unit}</Text>}
+            <View style={s.pickerMarker} />
+            {unit && <Text style={s.pickerUnit}>{unit}</Text>}
         </View>
     );
 };
 
 export default function OnboardingScreen() {
+    const { colors } = useTheme();
+    const s = useMemo(() => createStyles(colors), [colors]);
     const updateProfile = useUserStore((s) => s.updateProfile);
     const setTempProfileData = useUserStore((s) => s.setTempProfileData);
     const { user: authUser } = useAuthStore();
 
     const [step, setStep] = useState(1);
+    // Opened from Profile, the form starts from the saved details. A new install still has the name "User".
+    const saved = useRef(useUserStore.getState().user).current;
+    const profile = saved?.name && saved.name !== 'User' ? saved : null;
     const [formData, setFormData] = useState({
-        name: authUser?.name || '',
-        age: '25',
-        gender: 'male' as const,
-        height: '175', // cm
-        weight: '70', // kg
-        activityLevel: 'moderate' as ActivityLevel,
-        goal: 'maintain' as FitnessGoal,
+        name: profile?.name || authUser?.name || '',
+        age: String(profile?.age ?? 25),
+        gender: (profile?.gender ?? 'male') as UserProfile['gender'],
+        height: String(profile?.height ?? 175), // cm
+        weight: String(profile?.weight ?? 70), // kg
+        activityLevel: (profile?.activityLevel ?? 'moderate') as ActivityLevel,
+        goal: (profile?.goal ?? 'maintain') as FitnessGoal,
     });
 
     const [interests, setInterests] = useState<string[]>([]);
@@ -145,7 +144,6 @@ export default function OnboardingScreen() {
     const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
     // Animations
-    const beamX = useRef(new Animated.Value(-width)).current;
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
     const progressWidth = useRef(new Animated.Value(0)).current;
@@ -158,15 +156,6 @@ export default function OnboardingScreen() {
     useEffect(() => {
         // Initial entrance
         animateStepChange();
-
-        // Beam loop
-        const runBeam = () => {
-            beamX.setValue(-width);
-            Animated.timing(beamX, { toValue: width, duration: 2800, useNativeDriver: true }).start(({ finished }) => {
-                if (finished) setTimeout(runBeam, 1500);
-            });
-        };
-        runBeam();
 
         // Ring pulse loop
         const ringPulse = Animated.loop(
@@ -292,8 +281,8 @@ export default function OnboardingScreen() {
                 ...formData,
                 age: Number(formData.age) || 25,
                 height: Math.round(finalHeight),
-                weight: Math.round(finalWeight),
-                picture: authUser?.picture || null,
+                weight: Math.round(finalWeight * 10) / 10,
+                picture: profile?.picture || authUser?.picture || null,
             };
 
             const profileWithTargets = calculateUserTargets(finalProfile);
@@ -355,7 +344,7 @@ export default function OnboardingScreen() {
                     }) 
                 }]} />
             </View>
-            <Text style={s.stepText}>STEP {step}/6</Text>
+            <Text style={s.stepText}>Step {step} of 6</Text>
         </View>
     );
 
@@ -363,14 +352,14 @@ export default function OnboardingScreen() {
     const renderIntro = () => (
         <View style={s.stepContent}>
 
-            {renderHeader("Welcome Athlete", "Let's personalize your training journey.")}
+            {renderHeader("Welcome, athlete", "Let's personalize your training journey.")}
 
             <View style={s.formGroup}>
                 <Text style={s.label}>What should we call you?</Text>
                 <TextInput
                     style={s.input}
                     placeholder="Enter your name"
-                    placeholderTextColor="rgba(255,255,255,0.2)"
+                    placeholderTextColor={colors.text.tertiary}
                     value={formData.name}
                     onChangeText={(t) => updateForm('name', t)}
                     autoFocus
@@ -390,7 +379,7 @@ export default function OnboardingScreen() {
                             <Ionicons 
                                 name={g === 'male' ? 'male' : 'female'} 
                                 size={24} 
-                                color={formData.gender === g ? GREEN : 'rgba(255,255,255,0.3)'} 
+                                color={formData.gender === g ? colors.tint.accentText : colors.text.tertiary} 
                             />
                             <Text style={[s.optionText, formData.gender === g && s.optionTextActive]}>
                                 {g === 'male' ? 'Male' : 'Female'}
@@ -406,7 +395,7 @@ export default function OnboardingScreen() {
     // STEP 3: Stats
     const renderStats = () => (
         <View style={s.stepContent}>
-            {renderHeader("Vital Stats", "These help us calculate your targets.")}
+            {renderHeader("Vital stats", "These help us calculate your targets.")}
 
             <View style={s.formGroup}>
                 <Text style={s.label}>Age</Text>
@@ -419,10 +408,14 @@ export default function OnboardingScreen() {
 
             <View style={s.formGroup}>
                 <View style={s.labelRow}>
-                    <Text style={s.label}>Height</Text>
+                    <Text style={[s.label, { marginBottom: 0 }]}>Height</Text>
                     <TouchableOpacity onPress={toggleHeightUnit} style={s.unitToggle}>
-                        <Text style={[s.unitText, units.height === 'cm' && s.unitTextActive]}>CM</Text>
-                        <Text style={[s.unitText, units.height === 'ft' && s.unitTextActive]}>FT</Text>
+                        <View style={[s.unitSegment, units.height === 'cm' && s.unitSegmentActive]}>
+                            <Text style={[s.unitText, units.height === 'cm' && s.unitTextActive]}>cm</Text>
+                        </View>
+                        <View style={[s.unitSegment, units.height === 'ft' && s.unitSegmentActive]}>
+                            <Text style={[s.unitText, units.height === 'ft' && s.unitTextActive]}>ft</Text>
+                        </View>
                     </TouchableOpacity>
                 </View>
                 <ScrollPicker 
@@ -437,10 +430,14 @@ export default function OnboardingScreen() {
 
             <View style={s.formGroup}>
                 <View style={s.labelRow}>
-                    <Text style={s.label}>Weight</Text>
+                    <Text style={[s.label, { marginBottom: 0 }]}>Weight</Text>
                     <TouchableOpacity onPress={toggleWeightUnit} style={s.unitToggle}>
-                        <Text style={[s.unitText, units.weight === 'kg' && s.unitTextActive]}>KG</Text>
-                        <Text style={[s.unitText, units.weight === 'lbs' && s.unitTextActive]}>LBS</Text>
+                        <View style={[s.unitSegment, units.weight === 'kg' && s.unitSegmentActive]}>
+                            <Text style={[s.unitText, units.weight === 'kg' && s.unitTextActive]}>kg</Text>
+                        </View>
+                        <View style={[s.unitSegment, units.weight === 'lbs' && s.unitSegmentActive]}>
+                            <Text style={[s.unitText, units.weight === 'lbs' && s.unitTextActive]}>lbs</Text>
+                        </View>
                     </TouchableOpacity>
                 </View>
                 <ScrollPicker 
@@ -459,14 +456,14 @@ export default function OnboardingScreen() {
     const renderLifestyle = () => {
         const items = [
             { id: 'sedentary', label: 'Sedentary', icon: 'bed-outline', desc: 'Little/no exercise' },
-            { id: 'light', label: 'Lightly Active', icon: 'walk-outline', desc: '1-3 days/week' },
-            { id: 'moderate', label: 'Moderately Active', icon: 'fitness-outline', desc: '3-5 days/week' },
-            { id: 'active', label: 'Very Active', icon: 'flame-outline', desc: '6-7 days/week' },
+            { id: 'light', label: 'Lightly active', icon: 'walk-outline', desc: '1-3 days/week' },
+            { id: 'moderate', label: 'Moderately active', icon: 'fitness-outline', desc: '3-5 days/week' },
+            { id: 'active', label: 'Very active', icon: 'flame-outline', desc: '6-7 days/week' },
         ];
 
         return (
             <View style={s.stepContent}>
-                {renderHeader("Daily Lifestyle", "How active are you day-to-day?")}
+                {renderHeader("Daily lifestyle", "How active are you day-to-day?")}
                 <View style={s.grid}>
                     {items.map((item) => (
                         <TouchableOpacity
@@ -475,7 +472,7 @@ export default function OnboardingScreen() {
                             onPress={() => updateForm('activityLevel', item.id)}
                         >
                             <View style={[s.iconCircle, formData.activityLevel === item.id && s.iconCircleActive]}>
-                                <Ionicons name={item.icon as any} size={28} color={formData.activityLevel === item.id ? '#fff' : GREEN} />
+                                <Ionicons name={item.icon as any} size={28} color={formData.activityLevel === item.id ? colors.text.inverse : colors.tint.accentText} />
                             </View>
                             <Text style={[s.bigCardTitle, formData.activityLevel === item.id && s.bigCardTitleActive]}>{item.label}</Text>
                             <Text style={s.bigCardDesc}>{item.desc}</Text>
@@ -497,27 +494,25 @@ export default function OnboardingScreen() {
         
         return (
             <View style={s.stepContent}>
-                {renderHeader("Your Plan is Ready", "Here is your personalized roadmap.")}
+                {renderHeader("Your plan is ready", "Here is your personalized roadmap.")}
                 
-                <View style={[s.bigCard, { width: '100%', alignItems: 'flex-start' }]}>
-                    <Text style={{color: GREEN, fontSize: 14, fontWeight: '700', marginBottom: 10}}>DAILY TARGET</Text>
-                    <Text style={{color: '#fff', fontSize: 36, fontWeight: '900', marginBottom: 20}}>
-                        {targets.calorieGoal} <Text style={{fontSize: 16, color: 'rgba(255,255,255,0.4)'}}>kcal</Text>
+                <View style={s.planCard}>
+                    <Text style={s.planLabel}>Daily target</Text>
+                    <Text style={s.planCalories}>
+                        {targets.calorieGoal} <Text style={s.planUnit}>kcal</Text>
                     </Text>
-                    
-                    <Text style={{color: GREEN, fontSize: 14, fontWeight: '700', marginBottom: 10}}>MACROS</Text>
-                    <View style={{flexDirection: 'row', gap: 20}}>
-                        <View>
-                            <Text style={{color: 'rgba(255,255,255,0.4)', fontSize: 12}}>Protein</Text>
-                            <Text style={{color: '#fff', fontSize: 18, fontWeight: '700'}}>{targets.targetProtein}g</Text>
+                    <View style={s.macroRow}>
+                        <View style={s.macroTile}>
+                            <Text style={[s.macroValue, { color: colors.nutrition.protein }]}>{targets.targetProtein}g</Text>
+                            <Text style={s.macroLabel}>Protein</Text>
                         </View>
-                        <View>
-                            <Text style={{color: 'rgba(255,255,255,0.4)', fontSize: 12}}>Carbs</Text>
-                            <Text style={{color: '#fff', fontSize: 18, fontWeight: '700'}}>{targets.targetCarbs}g</Text>
+                        <View style={s.macroTile}>
+                            <Text style={[s.macroValue, { color: colors.nutrition.carbs }]}>{targets.targetCarbs}g</Text>
+                            <Text style={s.macroLabel}>Carbs</Text>
                         </View>
-                        <View>
-                            <Text style={{color: 'rgba(255,255,255,0.4)', fontSize: 12}}>Fats</Text>
-                            <Text style={{color: '#fff', fontSize: 18, fontWeight: '700'}}>{targets.targetFats}g</Text>
+                        <View style={s.macroTile}>
+                            <Text style={[s.macroValue, { color: colors.nutrition.fats }]}>{targets.targetFats}g</Text>
+                            <Text style={s.macroLabel}>Fats</Text>
                         </View>
                     </View>
                 </View>
@@ -528,14 +523,14 @@ export default function OnboardingScreen() {
     // STEP 1: Goal
     const renderGoal = () => {
         const goals = [
-            { id: 'cut', label: 'Lose Weight', icon: 'flame', desc: 'Burn fat and get lean' },
+            { id: 'cut', label: 'Lose weight', icon: 'flame', desc: 'Burn fat and get lean' },
             { id: 'maintain', label: 'Maintain', icon: 'pulse', desc: 'Stay fit and healthy' },
-            { id: 'bulk', label: 'Build Muscle', icon: 'trophy', desc: 'Gain size and strength' },
+            { id: 'bulk', label: 'Build muscle', icon: 'trophy', desc: 'Gain size and strength' },
         ];
 
         return (
             <View style={s.stepContent}>
-                {renderHeader("Primary Goal", "What is your main focus?")}
+                {renderHeader("Primary goal", "What is your main focus?")}
                 <View style={s.list}>
                     {goals.map((item) => (
                         <TouchableOpacity
@@ -543,14 +538,14 @@ export default function OnboardingScreen() {
                             style={[s.goalRow, formData.goal === item.id && s.goalRowActive]}
                             onPress={() => updateForm('goal', item.id)}
                         >
-                            <View style={[s.goalIconBox, { backgroundColor: formData.goal === item.id ? GREEN : 'rgba(255,255,255,0.05)' }]}>
-                                <Ionicons name={item.icon as any} size={24} color={formData.goal === item.id ? '#000' : GREEN} />
+                            <View style={[s.goalIconBox, formData.goal === item.id && s.goalIconBoxActive]}>
+                                <Ionicons name={item.icon as any} size={24} color={formData.goal === item.id ? colors.text.inverse : colors.tint.accentText} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={[s.goalTitle, formData.goal === item.id && s.goalTitleActive]}>{item.label}</Text>
+                                <Text style={s.goalTitle}>{item.label}</Text>
                                 <Text style={s.goalDesc}>{item.desc}</Text>
                             </View>
-                            {formData.goal === item.id && <Ionicons name="checkmark-circle" size={24} color={GREEN} />}
+                            {formData.goal === item.id && <Ionicons name="checkmark-circle" size={24} color={colors.accent.primary} />}
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -562,7 +557,7 @@ export default function OnboardingScreen() {
     const renderScheduleSession = () => {
         return (
             <View style={s.stepContent}>
-                {renderHeader("Commit to Your First Session", "When will you crush your first workout?")}
+                {renderHeader("Commit to your first session", "When will you crush your first workout?")}
                 <View style={s.list}>
                     {[
                         { id: 'today', label: 'Today', icon: 'today' },
@@ -574,13 +569,13 @@ export default function OnboardingScreen() {
                             style={[s.goalRow, scheduledDay === item.id && s.goalRowActive]}
                             onPress={() => setScheduledDay(item.id)}
                         >
-                            <View style={[s.goalIconBox, { backgroundColor: scheduledDay === item.id ? GREEN : 'rgba(255,255,255,0.05)' }]}>
-                                <Ionicons name={item.icon as any} size={24} color={scheduledDay === item.id ? '#000' : GREEN} />
+                            <View style={[s.goalIconBox, scheduledDay === item.id && s.goalIconBoxActive]}>
+                                <Ionicons name={item.icon as any} size={24} color={scheduledDay === item.id ? colors.text.inverse : colors.tint.accentText} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={[s.goalTitle, scheduledDay === item.id && s.goalTitleActive]}>{item.label}</Text>
+                                <Text style={s.goalTitle}>{item.label}</Text>
                             </View>
-                            {scheduledDay === item.id && <Ionicons name="checkmark-circle" size={24} color={GREEN} />}
+                            {scheduledDay === item.id && <Ionicons name="checkmark-circle" size={24} color={colors.accent.primary} />}
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -590,19 +585,6 @@ export default function OnboardingScreen() {
 
     return (
         <View style={s.container}>
-            <LinearGradient colors={[BG_DARK, '#0C0F12', BG_DARK]} style={StyleSheet.absoluteFillObject} />
-            
-            {/* Accents from Login */}
-            <View style={s.orb1} />
-            <View style={s.orb2} />
-            <View style={s.cornerTL} />
-            <View style={s.cornerBR} />
-
-            {/* Top Beam */}
-            <View style={s.beamTrack} pointerEvents="none">
-                <Animated.View style={[s.beam, { transform: [{ translateX: beamX }] }]} />
-            </View>
-
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
                 <View style={s.safeArea}>
                     {renderProgressBar()}
@@ -630,8 +612,8 @@ export default function OnboardingScreen() {
                     {!isKeyboardVisible && (
                         <View style={s.footer}>
                             {step > 1 && (
-                                <TouchableOpacity style={s.btnBack} onPress={handleBack}>
-                                    <Ionicons name="arrow-back" size={24} color="rgba(255,255,255,0.5)" />
+                                <TouchableOpacity style={s.btnBack} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back">
+                                    <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
                                 </TouchableOpacity>
                             )}
                             <TouchableOpacity 
@@ -639,8 +621,8 @@ export default function OnboardingScreen() {
                                 onPress={handleNext}
                                 disabled={!formData.name && step === 2}
                             >
-                                <Text style={s.btnNextText}>{step === 6 ? "FINISH" : "NEXT"}</Text>
-                                <Ionicons name={step === 6 ? "checkmark-done" : "arrow-forward"} size={20} color="#000" />
+                                <Text style={s.btnNextText}>{step === 6 ? "Finish" : "Next"}</Text>
+                                <Ionicons name={step === 6 ? "checkmark-done" : "arrow-forward"} size={20} color={colors.text.inverse} />
                             </TouchableOpacity>
                         </View>
                     )}
@@ -650,124 +632,108 @@ export default function OnboardingScreen() {
     );
 }
 
-const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: BG_DARK },
+const createStyles = (colors: ReturnType<typeof getThemeColors>) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background.primary },
     safeArea: { flex: 1, paddingTop: 60 },
-    orb1: {
-        position: 'absolute', top: height * 0.05, left: -width * 0.2,
-        width: width * 0.55, height: width * 0.55, borderRadius: width * 0.275,
-        backgroundColor: GREEN, opacity: 0.05,
-    },
-    orb2: {
-        position: 'absolute', bottom: height * 0.08, right: -width * 0.2,
-        width: width * 0.45, height: width * 0.45, borderRadius: width * 0.225,
-        backgroundColor: GREEN, opacity: 0.03,
-    },
-    cornerTL: {
-        position: 'absolute', top: 0, left: 0, width: 100, height: 100,
-        borderTopWidth: 1, borderLeftWidth: 1, borderTopColor: GREEN_BORDER, borderLeftColor: GREEN_BORDER,
-        borderBottomRightRadius: 80,
-    },
-    cornerBR: {
-        position: 'absolute', bottom: 0, right: 0, width: 70, height: 70,
-        borderBottomWidth: 1, borderRightWidth: 1, borderBottomColor: 'rgba(34,197,94,0.1)', borderRightColor: 'rgba(34,197,94,0.1)',
-        borderTopLeftRadius: 60,
-    },
-    beamTrack: { position: 'absolute', top: 0, left: 0, right: 0, height: 2, overflow: 'hidden' },
-    beam: { width: width * 0.6, height: 2, backgroundColor: GREEN, opacity: 0.7 },
-    // Logo from Login
-    logoWrap: { alignItems: 'center', marginBottom: 24, marginTop: 10 },
-    iconWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-    iconRing: {
-        position: 'absolute', inset: -8,
-        width: 88, height: 88, borderRadius: 28,
-        borderWidth: 1, borderColor: GREEN_BORDER,
-    },
-    iconBox: {
-        width: 72, height: 72, borderRadius: 22,
-        alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1, borderColor: 'rgba(34,197,94,0.2)',
-    },
-    logoName: {
-        fontWeight: '900', fontSize: 32, color: '#fff',
-        letterSpacing: 4, lineHeight: 36,
-    },
 
-    progressContainer: { paddingHorizontal: 24, marginBottom: 30, flexDirection: 'row', alignItems: 'center', gap: 15 },
-    progressBarTrack: { flex: 1, height: 4, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 2, overflow: 'hidden' },
-    progressFill: { height: '100%', backgroundColor: GREEN },
-    stepText: { color: 'rgba(255,255,255,0.3)', fontSize: 10, fontWeight: '900', letterSpacing: 2 },
+    progressContainer: { paddingHorizontal: PAGE_PADDING, marginBottom: 28, flexDirection: 'row', alignItems: 'center', gap: 14 },
+    progressBarTrack: { flex: 1, height: 6, backgroundColor: colors.border.primary, borderRadius: 3, overflow: 'hidden' },
+    progressFill: { height: '100%', borderRadius: 3, backgroundColor: colors.accent.primary },
+    stepText: { color: colors.text.tertiary, fontSize: 13, fontWeight: '600' },
 
-    scrollContent: { paddingHorizontal: 24, paddingBottom: 120 },
+    scrollContent: { paddingHorizontal: PAGE_PADDING, paddingBottom: 120 },
     stepContent: { width: '100%' },
-    header: { marginBottom: 32 },
-    title: { fontSize: 32, fontWeight: '900', color: '#fff', letterSpacing: 1, marginBottom: 8 },
-    subtitle: { fontSize: 15, color: 'rgba(255,255,255,0.4)', lineHeight: 22 },
+    header: { marginBottom: 28 },
+    title: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, color: colors.text.primary, marginBottom: 6 },
+    subtitle: { fontSize: 15, color: colors.text.tertiary, lineHeight: 22 },
 
-    formGroup: { marginBottom: 28 },
-    label: { fontSize: 12, fontWeight: '700', color: GREEN, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1.5 },
+    formGroup: { marginBottom: 24 },
+    label: { fontFamily: fonts.heading, fontSize: 17, color: colors.text.primary, marginBottom: 12 },
     labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    input: { 
-        backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 16, padding: 18, 
-        color: '#fff', fontSize: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' 
+    input: {
+        backgroundColor: colors.background.card, borderRadius: 18, padding: 18,
+        color: colors.text.primary, fontSize: 16, borderWidth: 1, borderColor: colors.border.primary,
     },
     row: { flexDirection: 'row', gap: 12 },
-    
-    optionCard: { 
-        flex: 1, backgroundColor: 'rgba(255,255,255,0.03)', padding: 20, borderRadius: 18, 
-        alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', gap: 10 
-    },
-    optionCardActive: { borderColor: GREEN, backgroundColor: GREEN_DIM },
-    optionText: { color: 'rgba(255,255,255,0.3)', fontWeight: '700' },
-    optionTextActive: { color: '#fff' },
 
-    unitToggle: { flexDirection: 'row', gap: 5 },
-    unitText: { fontSize: 11, fontWeight: '800', color: 'rgba(255,255,255,0.2)' },
-    unitTextActive: { color: GREEN },
+    optionCard: {
+        flex: 1, backgroundColor: colors.background.card, padding: 18, borderRadius: 22,
+        alignItems: 'center', borderWidth: 1, borderColor: colors.border.primary, gap: 10,
+    },
+    optionCardActive: { borderColor: colors.accent.primary, backgroundColor: colors.tint.accentBg },
+    optionText: { color: colors.text.tertiary, fontSize: 15, fontWeight: '600' },
+    optionTextActive: { color: colors.text.primary },
+
+    unitToggle: {
+        flexDirection: 'row', padding: 4, borderRadius: 16,
+        backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary,
+    },
+    unitSegment: { minWidth: 46, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    unitSegmentActive: { backgroundColor: colors.background.elevated },
+    unitText: { fontSize: 13, fontWeight: '600', color: colors.text.tertiary },
+    unitTextActive: { color: colors.tint.accentText },
+
+    picker: {
+        height: 100, justifyContent: 'center', alignItems: 'center',
+        backgroundColor: colors.background.card, borderRadius: 22, borderWidth: 1, borderColor: colors.border.primary,
+    },
+    pickerItem: { width: ITEM_WIDTH, alignItems: 'center', justifyContent: 'center' },
+    pickerText: { fontFamily: fonts.heading, fontSize: 20, color: colors.text.tertiary },
+    pickerTextActive: { fontSize: 34, color: colors.tint.accentText },
+    pickerMarker: {
+        position: 'absolute', pointerEvents: 'none', width: ITEM_WIDTH, height: 60,
+        borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.accent.primary,
+    },
+    pickerUnit: { position: 'absolute', top: 8, right: 14, color: colors.text.tertiary, fontSize: 11, fontWeight: '700' },
 
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    bigCard: { 
-        width: (width - 60) / 2, backgroundColor: 'rgba(255,255,255,0.03)', padding: 20, 
-        borderRadius: 22, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginBottom: 4 
+    bigCard: {
+        width: (width - PAGE_PADDING * 2 - 12) / 2, backgroundColor: colors.background.card, padding: 18,
+        borderRadius: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border.primary,
     },
-    bigCardActive: { borderColor: GREEN, backgroundColor: GREEN_DIM },
-    iconCircle: { 
-        width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(34,197,94,0.05)', 
-        alignItems: 'center', justifyContent: 'center', marginBottom: 12 
+    bigCardActive: { borderColor: colors.accent.primary, backgroundColor: colors.tint.accentBg },
+    iconCircle: {
+        width: 52, height: 52, borderRadius: 16, backgroundColor: colors.tint.accentBg,
+        alignItems: 'center', justifyContent: 'center', marginBottom: 12,
     },
-    iconCircleActive: { backgroundColor: GREEN },
-    bigCardTitle: { fontSize: 15, fontWeight: '800', color: '#fff', marginBottom: 4 },
-    bigCardTitleActive: { color: GREEN },
-    bigCardDesc: { fontSize: 11, color: 'rgba(255,255,255,0.3)', textAlign: 'center' },
+    iconCircleActive: { backgroundColor: colors.accent.primary },
+    bigCardTitle: { fontSize: 15, fontWeight: '700', color: colors.text.primary, marginBottom: 4, textAlign: 'center' },
+    bigCardTitleActive: { color: colors.tint.accentText },
+    bigCardDesc: { fontSize: 12, color: colors.text.tertiary, textAlign: 'center' },
+
+    planCard: { padding: 18, borderRadius: 26, backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary },
+    planLabel: { fontSize: 14, color: colors.text.tertiary },
+    planCalories: { fontFamily: fonts.heading, fontSize: 40, lineHeight: 48, color: colors.text.primary, marginBottom: 16 },
+    planUnit: { fontSize: 16, color: colors.text.tertiary },
+    macroRow: { flexDirection: 'row', gap: 10 },
+    macroTile: { flex: 1, padding: 12, borderRadius: 18, alignItems: 'center', backgroundColor: colors.background.elevated },
+    macroValue: { fontFamily: fonts.heading, fontSize: 20 },
+    macroLabel: { fontSize: 12, color: colors.text.tertiary },
 
     list: { gap: 12 },
-    goalRow: { 
-        flexDirection: 'row', alignItems: 'center', padding: 18, 
-        backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 20, 
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', gap: 16 
+    goalRow: {
+        flexDirection: 'row', alignItems: 'center', padding: 16,
+        backgroundColor: colors.background.card, borderRadius: 24,
+        borderWidth: 1, borderColor: colors.border.primary, gap: 14,
     },
-    goalRowActive: { borderColor: GREEN, backgroundColor: GREEN_DIM },
-    goalIconBox: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    goalTitle: { fontSize: 17, fontWeight: '800', color: '#fff' },
-    goalTitleActive: { color: GREEN },
-    goalDesc: { fontSize: 12, color: 'rgba(255,255,255,0.3)' },
+    goalRowActive: { borderColor: colors.accent.primary, backgroundColor: colors.tint.accentBg },
+    goalIconBox: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint.accentBg },
+    goalIconBoxActive: { backgroundColor: colors.accent.primary },
+    goalTitle: { fontFamily: fonts.heading, fontSize: 17, color: colors.text.primary },
+    goalDesc: { fontSize: 13, color: colors.text.tertiary, marginTop: 2 },
 
-    footer: { 
-        position: 'absolute', bottom: 0, left: 0, right: 0, padding: 24, 
-        paddingBottom: Platform.OS === 'ios' ? 40 : 24, flexDirection: 'row', 
-        alignItems: 'center', gap: 16, backgroundColor: 'transparent'
+    footer: {
+        position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: PAGE_PADDING, paddingTop: 12,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 24, flexDirection: 'row',
+        alignItems: 'center', gap: 12, backgroundColor: colors.background.primary,
     },
-    btnBack: { 
-        width: 56, height: 56, alignItems: 'center', justifyContent: 'center', 
-        borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' 
+    btnBack: {
+        width: 54, height: 54, alignItems: 'center', justifyContent: 'center',
+        borderRadius: 27, backgroundColor: colors.background.elevated,
     },
-    btnNext: { 
-        flex: 1, flexDirection: 'row', height: 56, backgroundColor: GREEN, 
-        borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 10 
+    btnNext: {
+        flex: 1, flexDirection: 'row', height: 54, backgroundColor: colors.accent.primary,
+        borderRadius: borderRadius.full, alignItems: 'center', justifyContent: 'center', gap: 10,
     },
-    btnNextText: { color: '#000', fontSize: 16, fontWeight: '900', letterSpacing: 1 },
-
-    loginLink: { marginTop: 24, alignItems: 'center' },
-    loginLinkText: { fontSize: 13, color: 'rgba(255,255,255,0.4)', fontWeight: '500' },
+    btnNextText: { color: colors.text.inverse, fontSize: 16, fontWeight: '700' },
 });
-

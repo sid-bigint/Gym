@@ -209,11 +209,12 @@ export const UserRepository = {
                     'users', 'routines', 'routine_exercises', 'workouts', 'workout_sets',
                     'workout_sessions', 'workout_sets_v2', 'muscle_stats', 'muscle_recovery',
                     'nutrition_logs', 'custom_foods', 'saved_meals', 'recent_foods',
-                    'water_logs', 'user_settings', 'progress_measurements', 'pending_syncs', 'folders'
+                    'water_logs', 'user_settings', 'progress_measurements', 'pending_syncs', 'folders', 'meal_sessions'
                 ];
                 for (const table of tablesToClear) {
                     await db.runAsync(`DELETE FROM ${table}`);
                 }
+                await db.runAsync('DELETE FROM exercises WHERE is_custom = 1');
             });
             return true;
         } catch (e) {

@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Dimensions, Platform, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Dimensions, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-import { spacing, borderRadius, shadows } from '../../constants/theme';
+import { spacing, fonts, modalTopPadding } from '../../constants/theme';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameDay, isSameMonth, isAfter, startOfDay, subMonths, addMonths } from 'date-fns';
 import { useWorkoutStore } from '../../store/useWorkoutStore';
 import { useAlertStore } from '../../store/useAlertStore';
@@ -161,21 +161,21 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
 
     const getTypeColor = (type: string) => {
         switch (type) {
-            case 'Warmup': return '#F59E0B';
-            case 'Drop': return '#EF4444';
-            case 'Super': return '#8B5CF6';
-            case 'Failure': return '#10B981';
-            default: return 'transparent';
+            case 'Warmup': return { bg: colors.tint.orangeBg, text: colors.tint.orangeText };
+            case 'Drop': return { bg: colors.tint.redBg, text: colors.tint.redText };
+            case 'Super': return { bg: colors.tint.purpleBg, text: colors.tint.purpleText };
+            case 'Failure': return { bg: colors.tint.accentBg, text: colors.tint.accentText };
+            default: return { bg: 'transparent', text: colors.text.tertiary };
         }
     };
 
     const getTypeName = (type: string) => {
         switch (type) {
-            case 'Warmup': return 'WARMUP';
-            case 'Drop': return 'DROP';
-            case 'Super': return 'SUPER';
-            case 'Failure': return 'FAILURE';
-            default: return 'NORMAL';
+            case 'Warmup': return 'Warmup';
+            case 'Drop': return 'Drop';
+            case 'Super': return 'Super';
+            case 'Failure': return 'Failure';
+            default: return 'Normal';
         }
     };
 
@@ -201,21 +201,22 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                 <TouchableOpacity
                   key={`day-${idx}`}
                   disabled={isFuture}
-                  style={[
-                    styles.calendarDay,
-                    isSelected && { backgroundColor: colors.accent.primary },
-                    isFuture && { opacity: 0.3 }
-                  ]}
+                  style={styles.calendarDay}
                   onPress={() => setSelectedDate(day)}
+                  accessibilityRole="button"
+                  accessibilityLabel={format(day, 'd MMMM yyyy')}
+                  accessibilityState={{ selected: isSelected, disabled: isFuture }}
                 >
-                  <Text style={[
-                    styles.calendarDayText,
-                    { color: isCurrentMonth ? colors.text.primary : colors.text.disabled },
-                    isSelected && { color: 'white' },
-                    isFuture && { color: colors.text.disabled }
-                  ]}>
-                    {format(day, 'd')}
-                  </Text>
+                  <View style={[styles.calendarDayCircle, isSelected && { backgroundColor: colors.accent.primary }]}>
+                    <Text style={[
+                      styles.calendarDayText,
+                      { color: isCurrentMonth ? colors.text.primary : colors.text.tertiary },
+                      isFuture && { color: colors.text.disabled },
+                      isSelected && { color: colors.text.inverse }
+                    ]}>
+                      {format(day, 'd')}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -229,11 +230,16 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
         <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
                 <View style={[styles.header, { backgroundColor: colors.background.primary }]}>
-                    <TouchableOpacity onPress={onClose} style={styles.navBack}>
-                        <Ionicons name="close" size={24} color={colors.text.primary} />
+                    <TouchableOpacity
+                        onPress={onClose}
+                        style={[styles.navBack, { backgroundColor: colors.background.elevated }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <Ionicons name="close" size={22} color={colors.text.primary} />
                     </TouchableOpacity>
-                    <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Log Past Entry</Text>
-                    <View style={{ width: 40 }} />
+                    <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Log past workout</Text>
+                    <View style={{ width: 44 }} />
                 </View>
 
                 <KeyboardAwareScreen
@@ -242,11 +248,11 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                     footer={
                         <View style={[styles.footer, { backgroundColor: colors.background.primary, borderTopColor: colors.border.primary }]}>
                             {step === 1 ? (
-                                <Button title="Next: Add Exercises" onPress={() => setStep(2)} />
+                                <Button title="Next: add exercises" onPress={() => setStep(2)} style={styles.footerButton} textStyle={styles.footerButtonText} />
                             ) : (
                                 <View style={{ flexDirection: 'row', gap: 12 }}>
-                                    <Button title="Back" onPress={() => setStep(1)} style={{ flex: 1, backgroundColor: colors.background.card }} textStyle={{ color: colors.text.primary }} />
-                                    <Button title="Save Workout" onPress={handleSave} style={{ flex: 2 }} />
+                                    <Button title="Back" onPress={() => setStep(1)} style={{ ...styles.footerButton, flex: 1, backgroundColor: colors.background.elevated }} textStyle={{ ...styles.footerButtonText, color: colors.text.primary }} />
+                                    <Button title="Save workout" onPress={handleSave} style={{ ...styles.footerButton, flex: 2 }} textStyle={styles.footerButtonText} />
                                 </View>
                             )}
                         </View>
@@ -255,16 +261,26 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                     {step === 1 && (
                         <View>
                             {/* CALENDAR SECTION */}
-                            <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
+                            <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                 <View style={styles.calendarHeader}>
                                     <Text style={[styles.monthText, { color: colors.text.primary }]}>
                                         {format(selectedDate, 'MMMM yyyy')}
                                     </Text>
-                                    <View style={{ flexDirection: 'row', gap: 16 }}>
-                                        <TouchableOpacity onPress={() => setSelectedDate(subMonths(selectedDate, 1))}>
+                                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                                        <TouchableOpacity
+                                            style={[styles.monthButton, { backgroundColor: colors.background.elevated }]}
+                                            onPress={() => setSelectedDate(subMonths(selectedDate, 1))}
+                                            accessibilityRole="button"
+                                            accessibilityLabel="Previous month"
+                                        >
                                             <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={() => setSelectedDate(addMonths(selectedDate, 1))}>
+                                        <TouchableOpacity
+                                            style={[styles.monthButton, { backgroundColor: colors.background.elevated }]}
+                                            onPress={() => setSelectedDate(addMonths(selectedDate, 1))}
+                                            accessibilityRole="button"
+                                            accessibilityLabel="Next month"
+                                        >
                                             <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
                                         </TouchableOpacity>
                                     </View>
@@ -276,23 +292,24 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                             <View style={styles.section}>
                                 <View style={styles.row}>
                                     <View style={[styles.formGroup, { flex: 2 }]}>
-                                        <Text style={[styles.label, { color: colors.text.secondary }]}>WORKOUT NAME</Text>
+                                        <Text style={[styles.label, { color: colors.text.tertiary }]}>Workout name</Text>
                                         <TextInput
                                             style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                                             value={workoutName}
                                             onChangeText={setWorkoutName}
                                             placeholder="e.g., Pull Day"
-                                            placeholderTextColor={colors.text.disabled}
+                                            placeholderTextColor={colors.text.tertiary}
                                         />
                                     </View>
                                     <View style={[styles.formGroup, { flex: 1 }]}>
-                                        <Text style={[styles.label, { color: colors.text.secondary }]}>MINUTES</Text>
+                                        <Text style={[styles.label, { color: colors.text.tertiary }]}>Minutes</Text>
                                         <TextInput
                                             style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                                             value={durationStr}
                                             onChangeText={setDurationStr}
                                             keyboardType="numeric"
                                             placeholder="45"
+                                            placeholderTextColor={colors.text.tertiary}
                                         />
                                     </View>
                                 </View>
@@ -300,14 +317,14 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
 
                             {/* NOTES */}
                             <View style={styles.section}>
-                                <Text style={[styles.label, { color: colors.text.secondary }]}>NOTES (OPTIONAL)</Text>
+                                <Text style={[styles.label, { color: colors.text.tertiary }]}>Notes (optional)</Text>
                                 <TextInput
-                                    style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary, height: 80, textAlignVertical: 'top' }]}
+                                    style={[styles.input, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary, height: 96, textAlignVertical: 'top' }]}
                                     value={notes}
                                     onChangeText={setNotes}
                                     multiline
                                     placeholder="How did it feel?"
-                                    placeholderTextColor={colors.text.disabled}
+                                    placeholderTextColor={colors.text.tertiary}
                                 />
                             </View>
                         </View>
@@ -317,24 +334,26 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                         <View>
                             {/* EXERCISES (Active.tsx Style) */}
                             <View style={styles.section}>
-                                <Text style={[styles.label, { color: colors.text.secondary, marginBottom: 16 }]}>EXERCISES</Text>
+                                <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Exercises</Text>
 
                         {uniqueExerciseIds.map((exId) => {
                             const sets = activeSets.filter(s => s.exerciseId === exId);
                             const exerciseName = sets[0]?.exerciseName || 'Unknown Exercise';
 
                             return (
-                                <View key={exId} style={[styles.exerciseCard, { backgroundColor: colors.background.card, borderRadius: borderRadius.lg }]}>
+                                <View key={exId} style={[styles.exerciseCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                     {/* Exercise Header */}
-                                    <View style={[styles.exerciseHeaderContainer, { borderBottomColor: colors.border.secondary }]}>
+                                    <View style={[styles.exerciseHeaderContainer, { borderBottomColor: colors.border.primary }]}>
                                         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                                             {sets[0]?.exerciseImage ? (
                                                 <Image
                                                     source={{ uri: sets[0].exerciseImage }}
-                                                    style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
+                                                    style={styles.exerciseImage}
                                                 />
                                             ) : (
-                                                <View style={[styles.headerBar, { backgroundColor: colors.accent.primary }]} />
+                                                <View style={[styles.exerciseTile, { backgroundColor: colors.tint.accentBg }]}>
+                                                    <Ionicons name="barbell" size={20} color={colors.tint.accentText} />
+                                                </View>
                                             )}
                                             <View style={styles.exerciseHeaderContent}>
                                                 <Text style={[styles.exerciseTitle, { color: colors.text.primary }]}>{exerciseName}</Text>
@@ -344,14 +363,16 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                                         <TouchableOpacity
                                             style={[styles.headerAddBtn, { backgroundColor: colors.background.elevated }]}
                                             onPress={() => addSetToExercise(exId)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel="Add set"
                                         >
-                                            <Ionicons name="add" size={20} color={colors.accent.primary} />
+                                            <Ionicons name="add" size={22} color={colors.tint.accentText} />
                                         </TouchableOpacity>
                                     </View>
 
                                     <View style={styles.tableBlock}>
                                         <View style={styles.tableHeader}>
-                                            <Text style={[styles.col, { flex: 0.8, color: colors.text.tertiary }]}>Set / Type</Text>
+                                            <Text style={[styles.col, { flex: 0.8, color: colors.text.tertiary }]}>Set / type</Text>
                                             <Text style={[styles.col, { flex: 1, color: colors.text.tertiary }]}>kg</Text>
                                             <Text style={[styles.col, { flex: 1, color: colors.text.tertiary }]}>Reps</Text>
                                             <Text style={[styles.col, { flex: 0.5, color: colors.text.tertiary }]}></Text>
@@ -359,24 +380,21 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
 
                                         {sets.map((set) => {
                                             const isSpecial = set.type && set.type !== 'Normal';
-                                            const badgeColor = getTypeColor(set.type);
+                                            const typeColor = getTypeColor(set.type);
 
                                             return (
-                                                <View key={set.id} style={[
-                                                    styles.setRow,
-                                                    { backgroundColor: colors.background.primary, borderColor: colors.border.primary }
-                                                ]}>
+                                                <View key={set.id} style={styles.setRow}>
                                                     <TouchableOpacity
                                                         style={[styles.setNumberBtn, { flex: 0.8 }]}
                                                         onPress={() => updateSet(set.id, 'type', getNextType(set.type))}
                                                     >
                                                         <Text style={[styles.setNumberText, { color: colors.text.primary }]}>{set.setNumber}</Text>
                                                         {isSpecial ? (
-                                                            <View style={[styles.setTypeBadge, { backgroundColor: badgeColor }]}>
-                                                                <Text style={styles.setTypeText}>{getTypeName(set.type)}</Text>
+                                                            <View style={[styles.setTypeBadge, { backgroundColor: typeColor.bg }]}>
+                                                                <Text style={[styles.setTypeText, { color: typeColor.text }]}>{getTypeName(set.type)}</Text>
                                                             </View>
                                                         ) : (
-                                                            <Text style={{ fontSize: 10, color: colors.text.tertiary, marginTop: 2 }}>NORMAL</Text>
+                                                            <Text style={{ fontSize: 11, color: colors.text.tertiary, marginTop: 2 }}>Normal</Text>
                                                         )}
                                                     </TouchableOpacity>
 
@@ -384,7 +402,7 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                                                         style={[styles.tableInput, { flex: 1, backgroundColor: colors.background.elevated, color: colors.text.primary, borderColor: colors.border.primary }]}
                                                         keyboardType="numeric"
                                                         placeholder="0"
-                                                        placeholderTextColor={colors.text.disabled}
+                                                        placeholderTextColor={colors.text.tertiary}
                                                         value={set.weight}
                                                         onChangeText={(v) => updateSet(set.id, 'weight', v)}
                                                     />
@@ -392,15 +410,17 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                                                         style={[styles.tableInput, { flex: 1, backgroundColor: colors.background.elevated, color: colors.text.primary, borderColor: colors.border.primary }]}
                                                         keyboardType="numeric"
                                                         placeholder="0"
-                                                        placeholderTextColor={colors.text.disabled}
+                                                        placeholderTextColor={colors.text.tertiary}
                                                         value={set.reps}
                                                         onChangeText={(v) => updateSet(set.id, 'reps', v)}
                                                     />
                                                     <TouchableOpacity
-                                                        style={{ flex: 0.5, alignItems: 'center', justifyContent: 'center' }}
+                                                        style={{ flex: 0.5, height: 44, alignItems: 'center', justifyContent: 'center' }}
                                                         onPress={() => removeSet(set.id)}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel="Remove set"
                                                     >
-                                                        <Ionicons name="trash-outline" size={20} color={colors.accent.error} />
+                                                        <Ionicons name="trash-outline" size={20} color={colors.tint.redText} />
                                                     </TouchableOpacity>
                                                 </View>
                                             );
@@ -411,10 +431,11 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                         })}
 
                         <TouchableOpacity
-                            style={[styles.addNewExerciseBtn, { backgroundColor: colors.accent.primary }]}
+                            style={[styles.addNewExerciseBtn, { backgroundColor: colors.tint.accentBg, borderColor: colors.tint.accentBorder }]}
                             onPress={() => setShowExerciseSelector(true)}
                         >
-                            <Ionicons name="add" size={24} color={colors.text.inverse} />
+                            <Ionicons name="add" size={22} color={colors.tint.accentText} />
+                            <Text style={[styles.addNewExerciseText, { color: colors.tint.accentText }]}>Add exercise</Text>
                         </TouchableOpacity>
                     </View>
                     </View>
@@ -447,6 +468,7 @@ const styles = StyleSheet.create({
     container: { flex: 1 },
     mainContent: {
         padding: spacing.xl,
+        paddingTop: spacing.sm,
         paddingBottom: 40,
     },
     header: {
@@ -454,175 +476,206 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: spacing.xl,
-        paddingTop: Platform.OS === 'android' ? 40 : 20,
-        paddingBottom: 16,
+        paddingTop: modalTopPadding,
+        paddingBottom: 12,
     },
     navBack: {
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
         justifyContent: 'center',
     },
     headerTitle: {
+        fontFamily: fonts.heading,
         fontSize: 20,
-        fontWeight: 'bold',
     },
     section: {
-        marginBottom: 32,
+        marginBottom: spacing.xl,
     },
-    row: { flexDirection: 'row', gap: spacing.lg },
+    sectionTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 18,
+        marginBottom: spacing.md,
+    },
+    row: { flexDirection: 'row', gap: spacing.md },
     formGroup: { flex: 1 },
     label: {
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 13,
+        fontWeight: '600',
         marginBottom: 8,
-        letterSpacing: 1,
     },
     input: {
-        borderRadius: borderRadius.lg,
+        borderRadius: 16,
         padding: 16,
         fontSize: 16,
         borderWidth: 1,
     },
     card: {
         padding: spacing.lg,
-        borderRadius: borderRadius.lg,
+        borderRadius: 24,
         borderWidth: 1,
-        marginBottom: spacing.xxl,
-        ...shadows.sm,
+        marginBottom: spacing.xl,
     },
-    
+
     // Calendar Styles
     calendarHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
-        paddingHorizontal: 8,
+        marginBottom: 12,
+        paddingLeft: 8,
     },
-    monthText: { fontSize: 16, fontWeight: '700' },
+    monthText: { fontFamily: fonts.heading, fontSize: 18 },
+    monthButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
     calendarDayLabel: {
         width: (width - spacing.xl * 2 - spacing.lg * 2 - 16) / 7,
         textAlign: 'center',
         fontSize: 12,
-        fontWeight: '700',
-        marginBottom: 12,
+        fontWeight: '600',
+        marginBottom: 8,
     },
     calendarDay: {
         width: (width - spacing.xl * 2 - spacing.lg * 2 - 16) / 7,
-        height: 40,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 20,
-        marginBottom: 4,
     },
-    calendarDayText: { fontSize: 13, fontWeight: '700' },
+    calendarDayCircle: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    calendarDayText: { fontSize: 14, fontWeight: '600' },
 
-    // Exercise Card Styles (from active.tsx)
+    // Exercise Card Styles
     exerciseCard: {
-        marginBottom: spacing.xxl,
+        marginBottom: 14,
+        borderRadius: 22,
+        borderWidth: 1,
         overflow: 'hidden',
     },
     exerciseHeaderContainer: {
         flexDirection: 'row',
-        paddingVertical: spacing.md,
-        paddingHorizontal: spacing.md,
+        padding: 14,
         borderBottomWidth: 1,
         marginBottom: spacing.md,
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    headerBar: {
-        width: 4,
-        height: 32,
-        borderRadius: 2,
-        marginRight: spacing.md,
+    exerciseImage: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        marginRight: 12,
+    },
+    exerciseTile: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        marginRight: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     exerciseHeaderContent: {
         flex: 1,
     },
     exerciseTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        letterSpacing: 0.5,
+        fontFamily: fonts.heading,
+        fontSize: 17,
     },
     headerAddBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        marginLeft: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     tableBlock: {
-        paddingHorizontal: spacing.sm,
-        paddingBottom: spacing.md,
+        paddingHorizontal: spacing.md,
+        paddingBottom: spacing.sm,
     },
     tableHeader: {
         flexDirection: 'row',
         marginBottom: spacing.sm,
-        paddingHorizontal: 4,
     },
     col: {
         textAlign: 'center',
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '500',
     },
     setRow: {
         flexDirection: 'row',
         alignItems: 'center',
         marginBottom: 8,
-        padding: 4,
-        borderRadius: borderRadius.md,
-        borderWidth: 1,
     },
     setNumberBtn: {
-        height: 32,
+        minHeight: 44,
         alignItems: 'center',
         justifyContent: 'center',
     },
     setNumberText: {
-        fontSize: 14,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 15,
     },
     setTypeBadge: {
-        paddingHorizontal: 4,
+        paddingHorizontal: 8,
         paddingVertical: 2,
-        borderRadius: 4,
+        borderRadius: 999,
         marginTop: 2,
     },
     setTypeText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#FFF',
-        textTransform: 'uppercase',
+        fontSize: 11,
+        fontWeight: '600',
     },
     tableInput: {
-        borderRadius: 6,
+        borderRadius: 14,
         textAlign: 'center',
         paddingVertical: 0,
-        height: 32,
+        height: 44,
         marginHorizontal: 4,
         borderWidth: 1,
-        fontSize: 14,
+        fontSize: 16,
         fontWeight: '600',
     },
     addNewExerciseBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 16,
-        borderRadius: 12,
-        marginBottom: 32,
-        ...shadows.sm,
+        height: 50,
+        borderRadius: 25,
+        borderWidth: 1,
     },
     addNewExerciseText: {
-        fontSize: 16,
-        fontWeight: '600',
-        marginLeft: 8,
+        fontSize: 15,
+        fontWeight: '700',
+        marginLeft: 6,
     },
 
     footer: {
-        padding: spacing.xl,
+        paddingHorizontal: spacing.xl,
+        paddingVertical: spacing.lg,
         borderTopWidth: 1,
+    },
+    footerButton: {
+        minHeight: 52,
+        paddingVertical: 0,
+        borderRadius: 26,
+        shadowOpacity: 0,
+        elevation: 0,
+    },
+    footerButtonText: {
+        fontSize: 16,
+        letterSpacing: 0,
     },
 });

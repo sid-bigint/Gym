@@ -1,17 +1,21 @@
 import { MuscleData, MuscleGroup } from '@/store/useMuscleStore';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-    Dimensions,
     StyleSheet,
     Text,
     View,
 } from 'react-native';
 import Body from 'react-native-body-highlighter';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/store/useTheme';
 import { useUserStore } from '@/store/useUserStore';
+import { fonts, borderRadius } from '@/constants/theme';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+// Activity scale: these colours carry meaning, so they stay the same in every theme.
+const INTENSITY_COLORS = ['#34d399', '#3b82f6', '#8b5cf6', '#ef4444'];
+const INTENSITY_LABELS = ['Low', 'Med', 'High', 'Max'];
+const SORE_COLOR = '#FFA94D';
+const SORE_FROM = 4; // soreness above this (out of 10) is shown instead of training intensity
+const LEGEND = [...INTENSITY_LABELS.map((label, i) => ({ label, color: INTENSITY_COLORS[i] })), { label: 'Sore', color: SORE_COLOR }];
 
 interface MuscleVisualizerProps {
     muscleData: Map<MuscleGroup, MuscleData>;
@@ -22,7 +26,7 @@ const mapMuscleToSlug = (muscle: MuscleGroup): string[] => {
     switch (muscle) {
         case 'Chest': return ['chest'];
         case 'Back': return ['trapezius', 'upper-back', 'lower-back'];
-        case 'Shoulders': return ['front-deltoids', 'back-deltoids'];
+        case 'Shoulders': return ['deltoids'];
         case 'Biceps': return ['biceps'];
         case 'Triceps': return ['triceps'];
         case 'Forearms': return ['forearm'];
@@ -40,7 +44,7 @@ const mapSlugToMuscle = (slug: string): MuscleGroup | null => {
     const map: Record<string, MuscleGroup> = {
         'chest': 'Chest',
         'trapezius': 'Back', 'upper-back': 'Back', 'lower-back': 'Back',
-        'front-deltoids': 'Shoulders', 'back-deltoids': 'Shoulders',
+        'deltoids': 'Shoulders',
         'biceps': 'Biceps', 'triceps': 'Triceps', 'forearm': 'Forearms',
         'obliques': 'Core', 'abs': 'Abs',
         'quadriceps': 'Quadriceps', 'hamstring': 'Hamstrings',
@@ -50,48 +54,47 @@ const mapSlugToMuscle = (slug: string): MuscleGroup | null => {
 };
 
 export const MuscleVisualizer: React.FC<MuscleVisualizerProps> = ({ muscleData, onMuscleSelect }) => {
-    const { colors, colorScheme } = useTheme();
+    const { colors } = useTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
     const { user } = useUserStore();
     const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | null>(null);
-    const isDark = colorScheme === 'dark';
 
     const gender = user?.gender === 'female' ? 'female' : 'male';
 
     const bodyData = useMemo(() => {
         const dataArray: Array<{ slug: any; intensity?: number; color?: string; styles?: any }> = [];
 
-        // Apply a premium, high-tech styled hair look!
+        // Neutral hair, so it never reads as muscle activity
         dataArray.push({
             slug: 'hair',
-            styles: {
-                fill: isDark ? '#1e293b' : '#334155', // Sleek obsidian/dark slate hair
-                stroke: colors.accent.primary,        // Glowing neon theme-accent hair outline!
-                strokeWidth: 1.5
-            }
+            styles: { fill: colors.text.disabled, stroke: colors.text.disabled }
         });
 
         muscleData.forEach((data, muscleGroup) => {
             if (data.intensity > 0 || data.soreness > 0) {
+                const level = Math.min(4, Math.max(1, Math.ceil((data.intensity / 10) * 4)));
                 mapMuscleToSlug(muscleGroup).forEach(slug => {
                     dataArray.push({
                         slug,
-                        intensity: Math.max(1, Math.ceil((data.intensity / 10) * 4)),
-                        color: data.color,
+                        intensity: level,
+                        color: data.soreness > SORE_FROM ? SORE_COLOR : INTENSITY_COLORS[level - 1],
                     });
                 });
             }
         });
 
+        // Selected muscle keeps its activity colour and gets a bright outline
         if (selectedMuscle) {
+            const outline = { stroke: colors.text.primary, strokeWidth: 8 };
             mapMuscleToSlug(selectedMuscle).forEach(slug => {
                 const idx = dataArray.findIndex(d => d.slug === slug);
-                if (idx >= 0) dataArray.splice(idx, 1);
-                dataArray.push({ slug, intensity: 4, color: colors.accent.primary });
+                if (idx >= 0) dataArray[idx] = { ...dataArray[idx], styles: outline };
+                else dataArray.push({ slug, styles: outline });
             });
         }
 
         return dataArray;
-    }, [muscleData, selectedMuscle, colors.accent.primary, isDark]);
+    }, [muscleData, selectedMuscle, colors]);
 
     const handleMusclePress = useCallback(
         (slugInfo: any) => {
@@ -105,162 +108,128 @@ export const MuscleVisualizer: React.FC<MuscleVisualizerProps> = ({ muscleData, 
         [onMuscleSelect]
     );
 
+    const hasActivity = Array.from(muscleData.values()).some(d => d.intensity > 0 || d.soreness > 0);
+
+    const renderBody = (side: 'front' | 'back', label: string) => (
+        <View style={styles.bodyWrapper}>
+            <Text style={styles.label}>{label}</Text>
+            <Body
+                data={bodyData}
+                gender={gender}
+                side={side}
+                scale={0.85}
+                onBodyPartPress={handleMusclePress}
+                colors={INTENSITY_COLORS}
+                defaultFill={colors.border.primary}
+                defaultStroke={colors.text.disabled}
+                defaultStrokeWidth={3}
+                border={colors.text.disabled}
+            />
+        </View>
+    );
+
     return (
-        <View style={styles.container}>
-            <LinearGradient
-                colors={isDark ? [colors.background.elevated, colors.background.card] : ['#fff', '#f8fafc']}
-                style={[styles.card, { borderColor: colors.border.secondary, borderWidth: 1 }]}
-            >
-                <View style={styles.header}>
-                    <Text style={[styles.title, { color: colors.text.primary }]}>360° Anatomy Analysis</Text>
-                    <Text style={[styles.subtitle, { color: colors.text.tertiary }]}>Dynamic muscle activity & heatmaps</Text>
-                </View>
+        <View style={styles.card}>
+            <Text style={styles.title}>Muscle activity</Text>
+            <Text style={styles.subtitle}>
+                {hasActivity ? 'Tap a muscle to see its numbers' : 'Nothing trained recently. Log a workout to light up the map.'}
+            </Text>
 
-                <View style={styles.visualizerRow}>
-                    <View style={styles.bodyWrapper}>
-                        <View style={[styles.labelContainer, { backgroundColor: colors.background.elevated }]}>
-                            <Text style={[styles.label, { color: colors.text.tertiary }]}>ANTERIOR</Text>
-                        </View>
-                        <View style={styles.bodyTransform}>
-                            <Body
-                                data={bodyData}
-                                gender={gender}
-                                side="front"
-                                scale={0.85}
-                                onBodyPartPress={handleMusclePress}
-                                colors={isDark ? ['#334155', '#34d399', '#3b82f6', '#8b5cf6', '#ef4444', '#7f1d1d'] : ['#e2e8f0', '#34d399', '#3b82f6', '#8b5cf6', '#ef4444', '#7f1d1d']}
-                                defaultFill={isDark ? '#1e293b' : '#f8fafc'}
-                                defaultStroke={isDark ? '#334155' : '#cbd5e1'}
-                                defaultStrokeWidth={0.5}
-                                border={isDark ? '#334155' : '#cbd5e1'}
-                            />
-                        </View>
-                    </View>
-                    <View style={[styles.divider, { backgroundColor: colors.border.secondary }]} />
-                    <View style={styles.bodyWrapper}>
-                        <View style={[styles.labelContainer, { backgroundColor: colors.background.elevated }]}>
-                            <Text style={[styles.label, { color: colors.text.tertiary }]}>POSTERIOR</Text>
-                        </View>
-                        <View style={styles.bodyTransform}>
-                            <Body
-                                data={bodyData}
-                                gender={gender}
-                                side="back"
-                                scale={0.85}
-                                onBodyPartPress={handleMusclePress}
-                                colors={isDark ? ['#334155', '#34d399', '#3b82f6', '#8b5cf6', '#ef4444', '#7f1d1d'] : ['#e2e8f0', '#34d399', '#3b82f6', '#8b5cf6', '#ef4444', '#7f1d1d']}
-                                defaultFill={isDark ? '#1e293b' : '#f8fafc'}
-                                defaultStroke={isDark ? '#334155' : '#cbd5e1'}
-                                defaultStrokeWidth={0.5}
-                                border={isDark ? '#334155' : '#cbd5e1'}
-                            />
-                        </View>
-                    </View>
-                </View>
+            <View style={styles.visualizerRow}>
+                {renderBody('front', 'Front')}
+                <View style={styles.divider} />
+                {renderBody('back', 'Back')}
+            </View>
 
-                {selectedMuscle && (
-                    <View style={[styles.selectedIndicator, { backgroundColor: colors.accent.primary + '15' }]}>
-                        <View style={[styles.indicatorPulse, { backgroundColor: colors.accent.primary }]} />
-                        <Text style={[styles.selectedText, { color: colors.accent.primary }]}>Focus: {selectedMuscle}</Text>
-                    </View>
-                )}
-            </LinearGradient>
-            
+            {selectedMuscle && (
+                <View style={styles.selectedIndicator}>
+                    <View style={styles.indicatorPulse} />
+                    <Text style={styles.selectedText}>Focus: {selectedMuscle}</Text>
+                </View>
+            )}
+
             <View style={styles.legend}>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#34d399' }]} /><Text style={[styles.legendText, { color: colors.text.tertiary }]}>Low</Text></View>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#3b82f6' }]} /><Text style={[styles.legendText, { color: colors.text.tertiary }]}>Med</Text></View>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#8b5cf6' }]} /><Text style={[styles.legendText, { color: colors.text.tertiary }]}>High</Text></View>
-                <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#ef4444' }]} /><Text style={[styles.legendText, { color: colors.text.tertiary }]}>Max</Text></View>
+                {LEGEND.map(({ label, color }) => (
+                    <View key={label} style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: color }]} />
+                        <Text style={styles.legendText}>{label}</Text>
+                    </View>
+                ))}
             </View>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
-    container: {
-        marginBottom: 20,
-    },
+const createStyles = (colors: any) => StyleSheet.create({
     card: {
-        borderRadius: 24,
-        padding: 24,
-        paddingTop: 28,
-        elevation: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        borderRadius: 26,
+        padding: 16,
+        marginBottom: 12,
         overflow: 'hidden',
     },
-    header: {
-        marginBottom: 32,
-        alignItems: 'center',
-        zIndex: 10,
-    },
     title: {
-        fontSize: 18,
-        fontWeight: '800',
-        letterSpacing: -0.5,
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        color: colors.text.primary,
     },
     subtitle: {
-        fontSize: 11,
-        fontWeight: '500',
+        fontSize: 12,
         marginTop: 2,
+        color: colors.text.tertiary,
     },
     visualizerRow: {
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        height: 320, // Reduced height to match smaller scale
+        marginTop: 14,
     },
     bodyWrapper: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    bodyTransform: {
-        marginTop: 0,
-    },
     divider: {
         width: 1,
         height: '30%',
-        marginHorizontal: 10, // Increased spacing to separate hands
-    },
-    labelContainer: {
-        position: 'absolute',
-        top: -15,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 6,
-        zIndex: 20,
+        marginHorizontal: 10,
+        backgroundColor: colors.border.primary,
     },
     label: {
-        fontSize: 9,
-        fontWeight: '900',
-        letterSpacing: 2,
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.text.tertiary,
+        marginBottom: 6,
     },
     selectedIndicator: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 8,
-        borderRadius: 12,
-        marginTop: 24,
+        alignSelf: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 7,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.tint.accentBg,
+        marginTop: 14,
         gap: 8,
     },
     indicatorPulse: {
         width: 8,
         height: 8,
         borderRadius: 4,
+        backgroundColor: colors.tint.accentText,
     },
     selectedText: {
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.tint.accentText,
     },
     legend: {
         flexDirection: 'row',
         justifyContent: 'center',
         gap: 16,
-        marginTop: 12,
+        marginTop: 14,
     },
     legendItem: {
         flexDirection: 'row',
@@ -268,12 +237,13 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     legendDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
     },
     legendText: {
-        fontSize: 10,
-        fontWeight: '600',
+        fontSize: 12,
+        fontWeight: '500',
+        color: colors.text.tertiary,
     },
 });

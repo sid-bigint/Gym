@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, Animated, Pressable, Dimensions } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, Animated, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-
-const { width, height } = Dimensions.get('window');
 
 interface EnhancedFABProps {
     onQuickLog: () => void;
@@ -94,13 +92,13 @@ export const EnhancedFAB: React.FC<EnhancedFABProps> = ({ onQuickLog, onWizard, 
             <View style={styles.fabContainer} pointerEvents="box-none">
                 <Animated.View 
                     pointerEvents={isOpen ? 'auto' : 'none'}
-                    style={[styles.actionBtn, getActionStyle(3), { backgroundColor: colors.background.elevated, opacity: 0.6 }]}
+                    style={[styles.actionBtn, getActionStyle(3), { backgroundColor: colors.background.elevated, borderColor: colors.border.primary, opacity: 0.6 }]}
                 >
                     <TouchableOpacity onPress={onBarcodePress} style={styles.actionInner}>
                         <View style={styles.actionLabelContainer}>
-                            <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card }]}>Scan Barcode</Text>
-                            <View style={[styles.soonBadge, { backgroundColor: colors.accent.warning }]}>
-                                <Text style={styles.soonText}>SOON</Text>
+                            <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>Scan barcode</Text>
+                            <View style={[styles.soonBadge, { backgroundColor: colors.tint.orangeBg }]}>
+                                <Text style={[styles.soonText, { color: colors.tint.orangeText }]}>Soon</Text>
                             </View>
                         </View>
                         <Ionicons name="barcode-outline" size={20} color={colors.text.disabled} />
@@ -109,31 +107,31 @@ export const EnhancedFAB: React.FC<EnhancedFABProps> = ({ onQuickLog, onWizard, 
 
                 <Animated.View 
                     pointerEvents={isOpen ? 'auto' : 'none'}
-                    style={[styles.actionBtn, getActionStyle(2), { backgroundColor: colors.background.elevated }]}
+                    style={[styles.actionBtn, getActionStyle(2), { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                 >
                     <TouchableOpacity onPress={() => { onCopyYesterday(); closeMenu(); }} style={styles.actionInner}>
-                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card }]}>Copy Yesterday</Text>
-                        <Ionicons name="copy-outline" size={20} color={colors.accent.primary} />
+                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>Copy yesterday</Text>
+                        <Ionicons name="copy-outline" size={20} color={colors.tint.accentText} />
                     </TouchableOpacity>
                 </Animated.View>
 
                 <Animated.View 
                     pointerEvents={isOpen ? 'auto' : 'none'}
-                    style={[styles.actionBtn, getActionStyle(1), { backgroundColor: colors.background.elevated }]}
+                    style={[styles.actionBtn, getActionStyle(1), { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                 >
                     <TouchableOpacity onPress={() => { onWizard(); closeMenu(); }} style={styles.actionInner}>
-                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card }]}>Full Wizard</Text>
-                        <Ionicons name="list-outline" size={20} color={colors.accent.primary} />
+                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>Full wizard</Text>
+                        <Ionicons name="list-outline" size={20} color={colors.tint.accentText} />
                     </TouchableOpacity>
                 </Animated.View>
 
                 <Animated.View 
                     pointerEvents={isOpen ? 'auto' : 'none'}
-                    style={[styles.actionBtn, getActionStyle(0), { backgroundColor: colors.background.elevated }]}
+                    style={[styles.actionBtn, getActionStyle(0), { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                 >
                     <TouchableOpacity onPress={() => { onQuickLog(); closeMenu(); }} style={styles.actionInner}>
-                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card }]}>Quick Search</Text>
-                        <Ionicons name="search-outline" size={20} color={colors.accent.primary} />
+                        <Text style={[styles.actionLabel, { color: colors.text.primary, backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>Quick search</Text>
+                        <Ionicons name="search-outline" size={20} color={colors.tint.accentText} />
                     </TouchableOpacity>
                 </Animated.View>
 
@@ -156,41 +154,15 @@ const styles = StyleSheet.create({
         ...StyleSheet.absoluteFillObject,
         zIndex: 999,
     },
-    backdrop: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.1)',
-    },
+    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
     fabContainer: {
         position: 'absolute',
         bottom: 30,
         right: 30,
         alignItems: 'center',
     },
-    mainBtn: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        alignItems: 'center',
-        justifyContent: 'center',
-        elevation: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-    },
-    actionBtn: {
-        position: 'absolute',
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        elevation: 6,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
-    },
+    mainBtn: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+    actionBtn: { position: 'absolute', width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
     actionInner: {
         width: '100%',
         height: '100%',
@@ -198,23 +170,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         position: 'relative',
     },
-    actionLabel: {
-        position: 'absolute',
-        right: 60,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-        fontSize: 12,
-        fontWeight: 'bold',
-        overflow: 'hidden',
-        minWidth: 100,
-        textAlign: 'center',
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-    },
+    actionLabel: { position: 'absolute', right: 60, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, fontSize: 13, fontWeight: '600', overflow: 'hidden', minWidth: 124, textAlign: 'center' },
     actionLabelContainer: {
         position: 'absolute',
         right: 60,
@@ -222,16 +178,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
     },
-    soonBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        marginLeft: -10,
-        zIndex: 1,
-    },
-    soonText: {
-        fontSize: 8,
-        fontWeight: 'bold',
-        color: '#fff',
-    }
+    soonBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginLeft: -10, zIndex: 1 },
+    soonText: { fontSize: 11, fontWeight: '700' },
 });

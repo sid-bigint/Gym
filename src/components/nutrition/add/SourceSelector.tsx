@@ -2,17 +2,29 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../store/useTheme';
+import { fonts } from '../../../constants/theme';
 import * as Haptics from 'expo-haptics';
+
+type Source = 'search' | 'saved' | 'custom';
 
 interface SourceSelectorProps {
     selectedMealType: string;
+    /** The source currently shown on the screen, highlighted in the segmented control. */
+    selectedSource?: string;
     onSelectMealType: (type: string) => void;
-    onSelectSource: (source: 'search' | 'saved' | 'custom') => void;
+    onSelectSource: (source: Source) => void;
     onClose: () => void;
 }
 
+const SOURCES: { key: Source; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+    { key: 'search', label: 'Food library', icon: 'search' },
+    { key: 'saved', label: 'Saved meals', icon: 'bookmark' },
+    { key: 'custom', label: 'Create new', icon: 'add-circle' },
+];
+
 export const SourceSelector: React.FC<SourceSelectorProps> = ({
     selectedMealType,
+    selectedSource,
     onSelectMealType,
     onSelectSource,
     onClose
@@ -21,7 +33,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
     const mealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 
-    const handleSourceSelect = (source: 'search' | 'saved' | 'custom') => {
+    const handleSourceSelect = (source: Source) => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onSelectSource(source);
     };
@@ -29,84 +41,67 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
     return (
         <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
             <View style={styles.header}>
-                <View>
-                    <Text style={[styles.title, { color: colors.text.primary }]}>Add Food</Text>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.title, { color: colors.text.primary }]}>Add food</Text>
                     <Text style={[styles.subtitle, { color: colors.text.tertiary }]}>Choose how to add to your log</Text>
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                    <Ionicons name="close" size={24} color={colors.text.secondary} />
+                <TouchableOpacity
+                    onPress={onClose}
+                    style={[styles.closeBtn, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                    accessibilityLabel="Close"
+                >
+                    <Ionicons name="close" size={20} color={colors.text.primary} />
                 </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                <TouchableOpacity 
-                    style={[styles.sourceCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
-                    onPress={() => handleSourceSelect('search')}
-                >
-                    <View style={[styles.iconBox, { backgroundColor: colors.accent.primary + '15' }]}>
-                        <Ionicons name="search" size={24} color={colors.accent.primary} />
-                    </View>
-                    <View style={styles.sourceInfo}>
-                        <Text style={[styles.sourceTitle, { color: colors.text.primary }]}>Global Food Library</Text>
-                        <Text style={[styles.sourceDesc, { color: colors.text.tertiary }]}>Explore 2000+ verified food items</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={20} color={colors.text.disabled} />
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                    style={[styles.sourceCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
-                    onPress={() => handleSourceSelect('saved')}
-                >
-                    <View style={[styles.iconBox, { backgroundColor: '#FACC1515' }]}>
-                        <Ionicons name="star" size={24} color="#FACC15" />
-                    </View>
-                    <View style={styles.sourceInfo}>
-                        <Text style={[styles.sourceTitle, { color: colors.text.primary }]}>Saved Meals</Text>
-                        <Text style={[styles.sourceDesc, { color: colors.text.tertiary }]}>Use your custom templates</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={20} color={colors.text.disabled} />
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                    style={[styles.sourceCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
-                    onPress={() => handleSourceSelect('custom')}
-                >
-                    <View style={[styles.iconBox, { backgroundColor: colors.accent.secondary + '15' }]}>
-                        <Ionicons name="add" size={28} color={colors.accent.secondary} />
-                    </View>
-                    <View style={styles.sourceInfo}>
-                        <Text style={[styles.sourceTitle, { color: colors.text.primary }]}>Create Custom Food</Text>
-                        <Text style={[styles.sourceDesc, { color: colors.text.tertiary }]}>Add new food to your library</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={20} color={colors.text.disabled} />
-                </TouchableOpacity>
-
-                <View style={styles.mealTypeSection}>
-                    <Text style={[styles.sectionTitle, { color: colors.text.secondary }]}>LOGGING FOR</Text>
-                    <View style={styles.chipRow}>
-                        {mealTypes.map(type => (
-                            <TouchableOpacity 
+                <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Logging for</Text>
+                <View style={styles.chipRow}>
+                    {mealTypes.map(type => {
+                        const selected = selectedMealType === type;
+                        return (
+                            <TouchableOpacity
                                 key={type}
                                 style={[
-                                    styles.chip, 
-                                    { borderColor: colors.border.primary },
-                                    selectedMealType === type && { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary }
+                                    styles.chip,
+                                    { backgroundColor: colors.background.card, borderColor: colors.border.primary },
+                                    selected && { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary }
                                 ]}
                                 onPress={() => {
                                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                     onSelectMealType(type);
                                 }}
+                                accessibilityState={{ selected }}
                             >
                                 <Text style={[
-                                    styles.chipLabel, 
-                                    { color: colors.text.secondary },
-                                    selectedMealType === type && { color: colors.text.inverse }
+                                    styles.chipLabel,
+                                    { color: selected ? colors.text.inverse : colors.text.secondary },
+                                    selected && { fontWeight: '700' }
                                 ]}>
                                     {type}
                                 </Text>
                             </TouchableOpacity>
-                        ))}
-                    </View>
+                        );
+                    })}
+                </View>
+
+                <Text style={[styles.sectionTitle, { color: colors.text.primary, marginTop: 24 }]}>Add from</Text>
+                <View style={[styles.segments, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                    {SOURCES.map(({ key, label, icon }) => {
+                        const selected = selectedSource === key;
+                        const color = selected ? colors.tint.accentText : colors.text.tertiary;
+                        return (
+                            <TouchableOpacity
+                                key={key}
+                                style={[styles.segment, selected && { backgroundColor: colors.background.elevated }]}
+                                onPress={() => handleSourceSelect(key)}
+                                accessibilityState={{ selected }}
+                            >
+                                <Ionicons name={icon} size={20} color={color} />
+                                <Text style={[styles.segmentLabel, { color }]}>{label}</Text>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
             </ScrollView>
         </View>
@@ -115,65 +110,41 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
 const styles = StyleSheet.create({
     container: {
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        padding: 24,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        padding: 20,
         maxHeight: '70%',
     },
     header: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 24,
+        alignItems: 'center',
+        gap: 12,
+        marginBottom: 20,
     },
     title: {
+        fontFamily: fonts.heading,
         fontSize: 24,
-        fontWeight: 'bold',
+        lineHeight: 30,
     },
     subtitle: {
         fontSize: 14,
-        marginTop: 4,
+        marginTop: 2,
     },
     closeBtn: {
-        padding: 4,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     scrollContent: {
         paddingBottom: 24,
     },
-    sourceCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        borderRadius: 20,
-        borderWidth: 1,
-        marginBottom: 12,
-    },
-    iconBox: {
-        width: 48,
-        height: 48,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 16,
-    },
-    sourceInfo: {
-        flex: 1,
-    },
-    sourceTitle: {
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    sourceDesc: {
-        fontSize: 12,
-        marginTop: 2,
-    },
-    mealTypeSection: {
-        marginTop: 24,
-    },
     sectionTitle: {
-        fontSize: 11,
-        fontWeight: 'bold',
-        letterSpacing: 1,
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        lineHeight: 22,
         marginBottom: 12,
     },
     chipRow: {
@@ -182,13 +153,34 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     chip: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 18,
+        borderRadius: 999,
         borderWidth: 1,
     },
     chipLabel: {
-        fontSize: 13,
+        fontSize: 14,
+        fontWeight: '500',
+    },
+    segments: {
+        flexDirection: 'row',
+        borderRadius: 16,
+        borderWidth: 1,
+        padding: 4,
+    },
+    segment: {
+        flex: 1,
+        minHeight: 60,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        paddingVertical: 8,
+        borderRadius: 12,
+    },
+    segmentLabel: {
+        fontSize: 12,
         fontWeight: '600',
+        textAlign: 'center',
     },
 });

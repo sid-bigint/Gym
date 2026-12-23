@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { MuscleGroup } from '@/store/useMuscleStore';
-import React, { useCallback, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '@/store/useTheme';
+import { fonts, borderRadius } from '@/constants/theme';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 
 type RecoveryStatus = 'FRESH' | 'FATIGUED' | 'SORE' | 'RECOVERING';
 
@@ -31,6 +32,8 @@ const createEmptyRecoveryData = (): RecoveryData =>
     }, {});
 
 export const MuscleRecoveryTracker: React.FC<MuscleRecoveryProps> = ({ onSave, initialData }) => {
+    const { colors } = useTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
     const [recoveryData, setRecoveryData] = useState<RecoveryData>({
         ...createEmptyRecoveryData(),
         ...initialData,
@@ -67,70 +70,66 @@ export const MuscleRecoveryTracker: React.FC<MuscleRecoveryProps> = ({ onSave, i
 
     return (
         <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-            <LinearGradient
-                colors={['rgba(59, 130, 246, 0.15)', 'rgba(30, 41, 59, 0.5)']}
-                style={styles.explanationCard}
-            >
-                <View style={styles.infoRow}>
-                    <MaterialCommunityIcons name="information" size={18} color="#60a5fa" />
-                    <Text style={styles.explanationTitle}>Recovery Insights</Text>
+            <View style={styles.explanationCard}>
+                <View style={styles.infoTile}>
+                    <MaterialCommunityIcons name="information-outline" size={22} color={colors.tint.blueText} />
                 </View>
-                <Text style={styles.explanationText}>
-                    Track muscle fatigue and soreness to optimize your training split. Tap the checkmark to log status.
-                </Text>
-            </LinearGradient>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.explanationTitle}>Recovery insights</Text>
+                    <Text style={styles.explanationText}>
+                        Track muscle fatigue and soreness to optimize your training split. Tap the checkmark to log status.
+                    </Text>
+                </View>
+            </View>
 
             <View style={styles.muscleList}>
                 {MUSCLE_GROUPS.map((muscle) => {
                     const data = recoveryData[muscle] ?? { soreness: 0, recoveryStatus: 'FRESH' };
-                    const color = getStatusColor(data.recoveryStatus);
                     const isSaving = savingMuscle === muscle;
 
                     return (
-                        <View key={muscle} style={styles.muscleCardContainer}>
-                            <LinearGradient
-                                colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.02)']}
-                                style={styles.muscleCard}
-                            >
-                                <View style={[styles.colorIndicator, { backgroundColor: color }]} />
-                                <View style={styles.cardHeader}>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.muscleTitle}>{muscle}</Text>
-                                        <View style={styles.statusPill}>
-                                            <Text style={[styles.statusText, { color }]}>{data.recoveryStatus}</Text>
-                                        </View>
-                                    </View>
-                                    
-                                    <Pressable 
-                                        style={[styles.miniSaveBtn, isSaving && styles.miniSaveBtnActive]} 
-                                        onPress={() => handleSingleSave(muscle)}
-                                    >
-                                        {isSaving ? (
-                                            <ActivityIndicator size="small" color="#fff" />
-                                        ) : (
-                                            <MaterialCommunityIcons name="check" size={18} color="white" />
-                                        )}
-                                    </Pressable>
+                        <View key={muscle} style={styles.muscleCard}>
+                            <View style={styles.cardHeader}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.muscleTitle}>{muscle}</Text>
+                                    <Text style={[styles.statusText, { color: getStatusTint(data.recoveryStatus, colors).text }]}>
+                                        {STATUS_LABELS[data.recoveryStatus]}
+                                    </Text>
                                 </View>
 
-                                <View style={styles.statusRow}>
-                                    {(['FRESH', 'RECOVERING', 'FATIGUED', 'SORE'] as const).map((s) => (
+                                <Pressable
+                                    style={[styles.miniSaveBtn, isSaving && styles.miniSaveBtnActive]}
+                                    onPress={() => handleSingleSave(muscle)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Save ${muscle} recovery`}
+                                >
+                                    {isSaving ? (
+                                        <ActivityIndicator size="small" color={colors.text.inverse} />
+                                    ) : (
+                                        <MaterialCommunityIcons name="check" size={20} color={colors.tint.accentText} />
+                                    )}
+                                </Pressable>
+                            </View>
+
+                            <View style={styles.statusRow}>
+                                {(['FRESH', 'RECOVERING', 'FATIGUED', 'SORE'] as const).map((s) => {
+                                    const selected = data.recoveryStatus === s;
+                                    const tint = getStatusTint(s, colors);
+                                    return (
                                         <Pressable
                                             key={s}
                                             onPress={() => handleStatusSelect(muscle, s)}
-                                            style={[
-                                                styles.chip,
-                                                data.recoveryStatus === s && { backgroundColor: getStatusColor(s) + '30', borderColor: getStatusColor(s) }
-                                            ]}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected }}
+                                            style={[styles.chip, selected && { backgroundColor: tint.bg, borderColor: tint.text }]}
                                         >
-                                            <Text style={[
-                                                styles.chipText,
-                                                data.recoveryStatus === s && { color: getStatusColor(s) }
-                                            ]}>{s.charAt(0)}</Text>
+                                            <Text style={[styles.chipText, selected && { color: tint.text }]} numberOfLines={1}>
+                                                {STATUS_LABELS[s]}
+                                            </Text>
                                         </Pressable>
-                                    ))}
-                                </View>
-                            </LinearGradient>
+                                    );
+                                })}
+                            </View>
                         </View>
                     );
                 })}
@@ -140,13 +139,20 @@ export const MuscleRecoveryTracker: React.FC<MuscleRecoveryProps> = ({ onSave, i
     );
 };
 
-const getStatusColor = (status: RecoveryStatus): string => {
+const STATUS_LABELS: Record<RecoveryStatus, string> = {
+    FRESH: 'Fresh',
+    RECOVERING: 'Recovering',
+    FATIGUED: 'Fatigued',
+    SORE: 'Sore',
+};
+
+const getStatusTint = (status: RecoveryStatus, colors: any): { bg: string; text: string } => {
     switch (status) {
-        case 'FRESH': return '#10b981';
-        case 'RECOVERING': return '#3b82f6';
-        case 'FATIGUED': return '#f59e0b';
-        case 'SORE': return '#ef4444';
-        default: return '#64748b';
+        case 'FRESH': return { bg: colors.tint.accentBg, text: colors.tint.accentText };
+        case 'RECOVERING': return { bg: colors.tint.blueBg, text: colors.tint.blueText };
+        case 'FATIGUED': return { bg: colors.tint.orangeBg, text: colors.tint.orangeText };
+        case 'SORE': return { bg: colors.tint.redBg, text: colors.tint.redText };
+        default: return { bg: colors.background.elevated, text: colors.text.tertiary };
     }
 };
 
@@ -157,106 +163,95 @@ const getStatusFromSoreness = (soreness: number): RecoveryStatus => {
     return 'SORE';
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any) => StyleSheet.create({
     container: {
         flex: 1,
     },
     explanationCard: {
-        borderRadius: 20,
-        padding: 16,
-        marginBottom: 20,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-    },
-    infoRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        marginBottom: 4,
+        gap: 12,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        borderRadius: 22,
+        padding: 16,
+        marginBottom: 12,
+    },
+    infoTile: {
+        width: 42,
+        height: 42,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.tint.blueBg,
     },
     explanationTitle: {
-        color: '#60a5fa',
-        fontSize: 14,
-        fontWeight: '800',
-        textTransform: 'uppercase',
+        fontFamily: fonts.heading,
+        color: colors.text.primary,
+        fontSize: 17,
     },
     explanationText: {
-        color: '#94a3b8',
+        color: colors.text.tertiary,
         fontSize: 12,
         lineHeight: 18,
-        fontWeight: '500',
+        marginTop: 2,
     },
     muscleList: {
         gap: 12,
     },
-    muscleCardContainer: {
-        borderRadius: 20,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.05)',
-    },
     muscleCard: {
-        padding: 16,
-        paddingLeft: 20,
-    },
-    colorIndicator: {
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: 4,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        borderRadius: 22,
+        padding: 14,
     },
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 12,
     },
     muscleTitle: {
-        color: '#f8fafc',
-        fontSize: 16,
-        fontWeight: '800',
-    },
-    statusPill: {
-        marginTop: 2,
+        fontFamily: fonts.heading,
+        color: colors.text.primary,
+        fontSize: 17,
     },
     statusText: {
-        fontSize: 10,
-        fontWeight: '900',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        fontSize: 13,
+        fontWeight: '600',
+        marginTop: 2,
     },
     miniSaveBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.tint.accentBg,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
     },
     miniSaveBtnActive: {
-        backgroundColor: '#3b82f6',
-        borderColor: '#60a5fa',
+        backgroundColor: colors.accent.primary,
     },
     statusRow: {
         flexDirection: 'row',
-        gap: 8,
+        gap: 6,
     },
     chip: {
-        width: 32,
-        height: 32,
-        borderRadius: 10,
-        backgroundColor: 'rgba(255,255,255,0.05)',
+        flexGrow: 1,
+        minHeight: 44,
+        paddingHorizontal: 6,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.background.elevated,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
+        borderColor: colors.border.primary,
     },
     chipText: {
-        color: '#64748b',
+        color: colors.text.tertiary,
         fontSize: 12,
-        fontWeight: '800',
+        fontWeight: '600',
     },
 });

@@ -6,7 +6,7 @@ import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useTheme } from '../../src/store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { Exercise } from '../../src/types';
-import { spacing, borderRadius } from '../../src/constants/theme';
+import { fonts, spacing } from '../../src/constants/theme';
 import { ExerciseSelector } from '../../src/components/ExerciseSelector';
 import { ExerciseDetailsModal } from '../../src/components/ExerciseDetailsModal';
 import { useAlertStore } from '../../src/store/useAlertStore';
@@ -106,22 +106,24 @@ export default function CreateRoutineScreen() {
                 footer={
                     <View style={styles.footer}>
                         <Button
-                            title={isEditing ? "Update Routine" : "Save Routine"}
+                            title={isEditing ? "Update routine" : "Save routine"}
+                            style={styles.saveButton}
+                            textStyle={styles.saveButtonText}
                             onPress={handleSave}
                         />
                     </View>
                 }
             >
                 <View style={styles.header}>
-                    <TouchableOpacity style={styles.navBack} onPress={handleBack}>
-                        <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
+                    <TouchableOpacity style={styles.navBack} onPress={handleBack} accessibilityLabel="Go back">
+                        <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>{isEditing ? 'Edit Routine' : 'Create Routine'}</Text>
-                    <View style={{ width: 40 }} />
+                    <Text style={styles.headerTitle}>{isEditing ? 'Edit routine' : 'Create routine'}</Text>
+                    <View style={{ width: 44 }} />
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.label}>ROUTINE NAME</Text>
+                    <Text style={styles.label}>Routine name</Text>
                     <TextInput
                         style={styles.input}
                         placeholder="e.g., Chest & Triceps"
@@ -133,56 +135,66 @@ export default function CreateRoutineScreen() {
 
                 <View style={styles.section}>
                     <View style={styles.sectionRow}>
-                        <Text style={styles.sectionLabel}>EXERCISES</Text>
-                        <TouchableOpacity onPress={() => setShowExerciseSelector(true)}>
-                            <Text style={styles.addExerciseLink}>+ Add</Text>
+                        <Text style={styles.sectionLabel}>Exercises</Text>
+                        <TouchableOpacity style={styles.addExerciseButton} onPress={() => setShowExerciseSelector(true)}>
+                            <Ionicons name="add" size={18} color={colors.tint.accentText} />
+                            <Text style={styles.addExerciseLink}>Add</Text>
                         </TouchableOpacity>
                     </View>
 
                     {selectedExercises.map((item, idx) => (
                         <View key={`${item.exercise.id}-${idx}`} style={styles.exerciseRow}>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => setDetailExercise(item.exercise)}>
-                                    <Text style={styles.rowName}>{idx + 1}. {item.exercise.name}</Text>
+                            <View style={styles.rowHeader}>
+                                <TouchableOpacity style={styles.rowTitle} onPress={() => setDetailExercise(item.exercise)}>
+                                    <View style={styles.rowNumber}>
+                                        <Text style={styles.rowNumberText}>{idx + 1}</Text>
+                                    </View>
+                                    <Text style={styles.rowName} numberOfLines={2}>{item.exercise.name}</Text>
                                 </TouchableOpacity>
-                                <View style={styles.rowConfig}>
-                                    <View style={styles.configItem}>
-                                        <Text style={styles.configLabel}>Sets</Text>
-                                        <TextInput
-                                            style={styles.configInput}
-                                            keyboardType="numeric"
-                                            value={item.sets}
-                                            placeholder="3"
-                                            placeholderTextColor={colors.text.disabled}
-                                            onChangeText={(v) => {
-                                                setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, sets: v.replace(/[^0-9]/g, '') } : e));
-                                            }}
-                                        />
-                                    </View>
-                                    <View style={styles.configItem}>
-                                        <Text style={styles.configLabel}>Reps</Text>
-                                        <TextInput
-                                            style={styles.configInput}
-                                            keyboardType="numeric"
-                                            value={item.reps}
-                                            placeholder="10"
-                                            placeholderTextColor={colors.text.disabled}
-                                            onChangeText={(v) => {
-                                                setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, reps: v.replace(/[^0-9]/g, '') } : e));
-                                            }}
-                                        />
-                                    </View>
+                                <TouchableOpacity
+                                    style={styles.removeButton}
+                                    accessibilityLabel={`Remove ${item.exercise.name}`}
+                                    onPress={() => setSelectedExercises(prev => prev.filter((_, index) => index !== idx))}
+                                >
+                                    <Ionicons name="trash-outline" size={18} color={colors.tint.redText} />
+                                </TouchableOpacity>
+                            </View>
+                            <View style={styles.rowConfig}>
+                                <View style={styles.configItem}>
+                                    <Text style={styles.configLabel}>Sets</Text>
+                                    <TextInput
+                                        style={styles.configInput}
+                                        keyboardType="numeric"
+                                        value={item.sets}
+                                        placeholder="3"
+                                        placeholderTextColor={colors.text.tertiary}
+                                        onChangeText={(v) => {
+                                            setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, sets: v.replace(/[^0-9]/g, '') } : e));
+                                        }}
+                                    />
+                                </View>
+                                <View style={styles.configItem}>
+                                    <Text style={styles.configLabel}>Reps</Text>
+                                    <TextInput
+                                        style={styles.configInput}
+                                        keyboardType="numeric"
+                                        value={item.reps}
+                                        placeholder="10"
+                                        placeholderTextColor={colors.text.tertiary}
+                                        onChangeText={(v) => {
+                                            setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, reps: v.replace(/[^0-9]/g, '') } : e));
+                                        }}
+                                    />
                                 </View>
                             </View>
-                            <TouchableOpacity onPress={() => setSelectedExercises(prev => prev.filter((_, index) => index !== idx))}>
-                                <Ionicons name="trash-outline" size={20} color={colors.accent.error} />
-                            </TouchableOpacity>
                         </View>
                     ))}
 
                     {selectedExercises.length === 0 && (
                         <TouchableOpacity style={styles.emptyAddCard} onPress={() => setShowExerciseSelector(true)}>
-                            <Ionicons name="add" size={32} color={colors.accent.primary} />
+                            <View style={styles.emptyAddIcon}>
+                                <Ionicons name="add" size={24} color={colors.tint.accentText} />
+                            </View>
                             <Text style={styles.emptyAddText}>Tap to select exercises</Text>
                         </TouchableOpacity>
                     )}
@@ -202,7 +214,7 @@ export default function CreateRoutineScreen() {
                         onSelect={handleExerciseSelection}
                         multiSelect={true}
                         initialSelected={initialSelectedIds}
-                        buttonLabel="Add Selected"
+                        buttonLabel="Add selected"
                         onExerciseLongPress={setDetailExercise}
                     />
                 </View>
@@ -231,33 +243,40 @@ const createStyles = (colors: any) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 32,
+        marginBottom: 24,
         marginTop: Platform.OS === 'android' ? 40 : 0,
     },
     navBack: {
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        alignItems: 'center',
         justifyContent: 'center',
     },
     headerTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
+        fontFamily: fonts.heading,
+        fontSize: 22,
+        lineHeight: 28,
         color: colors.text.primary,
     },
     section: {
-        marginBottom: 32,
+        marginBottom: 24,
     },
     label: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: colors.text.secondary,
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.text.tertiary,
         marginBottom: 8,
-        letterSpacing: 1,
     },
     input: {
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
-        padding: 16,
+        borderRadius: 18,
+        minHeight: 54,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
         color: colors.text.primary,
         fontSize: 16,
         borderWidth: 1,
@@ -267,79 +286,143 @@ const createStyles = (colors: any) => StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 12,
     },
     sectionLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: colors.text.secondary,
-        letterSpacing: 1,
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        lineHeight: 26,
+        color: colors.text.primary,
+    },
+    addExerciseButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        height: 44,
+        paddingLeft: 12,
+        paddingRight: 16,
+        borderRadius: 22,
+        backgroundColor: colors.tint.accentBg,
     },
     addExerciseLink: {
-        color: colors.accent.primary,
+        color: colors.tint.accentText,
         fontWeight: '600',
         fontSize: 14,
     },
     exerciseRow: {
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
-        padding: 16,
+        borderRadius: 22,
+        padding: 14,
         marginBottom: 12,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+        gap: 12,
         borderWidth: 1,
-        borderColor: colors.border.secondary,
+        borderColor: colors.border.primary,
+    },
+    rowHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    rowTitle: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    rowNumber: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.tint.blueBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    rowNumberText: {
+        fontFamily: fonts.heading,
+        fontSize: 16,
+        color: colors.tint.blueText,
     },
     rowName: {
+        flex: 1,
         fontSize: 16,
         fontWeight: '600',
         color: colors.text.primary,
-        marginBottom: 8,
+    },
+    removeButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.tint.redBg,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     rowConfig: {
         flexDirection: 'row',
-        gap: 16,
+        gap: 10,
     },
     configItem: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        backgroundColor: colors.background.elevated,
+        borderRadius: 16,
+        paddingLeft: 14,
     },
     configLabel: {
-        fontSize: 12,
-        color: colors.text.secondary,
+        fontSize: 13,
+        color: colors.text.tertiary,
     },
     configInput: {
-        backgroundColor: colors.background.elevated,
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        flex: 1,
+        minHeight: 48,
+        paddingHorizontal: 14,
+        paddingVertical: 0,
         color: colors.text.primary,
-        width: 60,
-        fontSize: 14,
-        textAlign: 'center',
+        fontFamily: fonts.heading,
+        fontSize: 18,
+        textAlign: 'right',
     },
     emptyAddCard: {
-        borderWidth: 2,
-        borderColor: colors.border.secondary,
+        borderWidth: 1.5,
+        borderColor: colors.tint.accentBorder,
         borderStyle: 'dashed',
-        borderRadius: borderRadius.lg,
-        height: 80,
+        borderRadius: 22,
+        paddingVertical: 24,
+        paddingHorizontal: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        flexDirection: 'row',
-        gap: 12,
+        gap: 10,
+    },
+    emptyAddIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.tint.accentBg,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     emptyAddText: {
         color: colors.text.secondary,
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '500',
     },
     footer: {
-        padding: spacing.xl,
-        backgroundColor: colors.background.primary,
+        paddingHorizontal: spacing.xl,
+        paddingTop: 12,
+        paddingBottom: spacing.xl,
+        backgroundColor: colors.background.secondary,
         borderTopWidth: 1,
         borderTopColor: colors.border.primary,
+    },
+    saveButton: {
+        minHeight: 54,
+        paddingVertical: 0,
+        borderRadius: 27,
+        elevation: 0,
+        shadowOpacity: 0,
+    },
+    saveButtonText: {
+        fontSize: 16,
+        letterSpacing: 0,
     },
 });

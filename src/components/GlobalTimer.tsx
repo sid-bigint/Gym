@@ -4,7 +4,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useTheme } from '../store/useTheme';
 import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { fonts } from '../constants/theme';
 
 export function GlobalTimer() {
     const { activeWorkout } = useWorkoutStore();
@@ -55,51 +55,40 @@ export function GlobalTimer() {
     return (
         <View style={styles.wrapper}>
             <TouchableOpacity
-                style={styles.container}
+                style={[styles.container, { backgroundColor: colors.background.card, borderColor: colors.tint.accentBorder }]}
                 onPress={() => router.push('/workout/active')}
                 activeOpacity={0.9}
             >
-                <LinearGradient
-                    colors={[colors.accent.primary, colors.accent.secondary]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.gradient}
-                >
-                    {/* Animated pulsing indicator */}
-                    <View style={styles.pulseContainer}>
-                        <Animated.View
-                            style={[
-                                styles.pulseOuter,
-                                {
-                                    transform: [{ scale: pulseAnim }],
-                                    opacity: pulseAnim.interpolate({
-                                        inputRange: [1, 1.3],
-                                        outputRange: [0.3, 0]
-                                    })
-                                }
-                            ]}
-                        />
-                        <View style={styles.pulseInner} />
-                    </View>
+                {/* Animated pulsing indicator */}
+                <View style={styles.pulseContainer}>
+                    <Animated.View
+                        style={[
+                            styles.pulseOuter,
+                            {
+                                backgroundColor: colors.accent.primary,
+                                transform: [{ scale: pulseAnim }],
+                                opacity: pulseAnim.interpolate({
+                                    inputRange: [1, 1.3],
+                                    outputRange: [0.3, 0]
+                                })
+                            }
+                        ]}
+                    />
+                    <View style={[styles.pulseInner, { backgroundColor: colors.accent.primary }]} />
+                </View>
 
-                    {/* Workout info */}
-                    <View style={styles.infoContainer}>
-                        <Text style={styles.workoutName} numberOfLines={1}>
-                            {activeWorkout.routineName}
-                        </Text>
-                        <Text style={styles.liveLabel}>LIVE WORKOUT</Text>
-                    </View>
+                {/* Workout info */}
+                <View style={styles.infoContainer}>
+                    <Text style={[styles.workoutName, { color: colors.text.primary }]} numberOfLines={1}>
+                        {activeWorkout.routineName}
+                    </Text>
+                    <Text style={[styles.liveLabel, { color: colors.text.tertiary }]}>Live workout</Text>
+                </View>
 
-                    {/* Timer */}
-                    <View style={styles.timerContainer}>
-                        <Text style={styles.timer}>{elapsedTime}</Text>
-                    </View>
+                {/* Timer */}
+                <Text style={[styles.timer, { color: colors.tint.accentText }]}>{elapsedTime}</Text>
 
-                    {/* Arrow */}
-                    <View style={styles.arrowContainer}>
-                        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.7)" />
-                    </View>
-                </LinearGradient>
+                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
         </View>
     );
@@ -117,20 +106,14 @@ const styles = StyleSheet.create({
         paddingBottom: 8,
     },
     container: {
-        borderRadius: 14,
-        overflow: 'hidden',
-        elevation: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-    },
-    gradient: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 14,
         gap: 10,
+        minHeight: 52,
+        paddingVertical: 7,
+        paddingHorizontal: 14,
+        borderRadius: 22,
+        borderWidth: 1,
     },
     pulseContainer: {
         width: 28,
@@ -143,44 +126,28 @@ const styles = StyleSheet.create({
         width: 28,
         height: 28,
         borderRadius: 14,
-        backgroundColor: 'rgba(255,255,255,0.5)',
     },
     pulseInner: {
         width: 10,
         height: 10,
         borderRadius: 5,
-        backgroundColor: 'white',
     },
     infoContainer: {
         flex: 1,
     },
     workoutName: {
-        color: 'white',
         fontSize: 14,
         fontWeight: '700',
         marginBottom: 1,
     },
     liveLabel: {
-        color: 'rgba(255,255,255,0.75)',
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.5,
-    },
-    timerContainer: {
-        backgroundColor: 'rgba(0,0,0,0.2)',
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 8,
+        fontSize: 11,
+        fontWeight: '500',
     },
     timer: {
-        color: 'white',
-        fontSize: 16,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        lineHeight: 26,
         fontVariant: ['tabular-nums'],
-        letterSpacing: 0.5,
-    },
-    arrowContainer: {
-        width: 24,
-        alignItems: 'center',
     },
 });

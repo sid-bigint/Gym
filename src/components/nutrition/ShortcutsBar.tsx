@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useNutritionStore, RecentFood } from '../../store/useNutritionStore';
 import { useTheme } from '../../store/useTheme';
+import { fonts } from '../../constants/theme';
 import { SavedMeal } from '../../services/savedMealsService';
 
 interface ShortcutsBarProps {
@@ -27,18 +28,18 @@ export const ShortcutsBar: React.FC<ShortcutsBarProps> = ({
 
     return (
         <View style={styles.container}>
-            <Text style={[styles.title, { color: colors.text.tertiary }]}>QUICK LOG</Text>
+            <Text style={[styles.title, { color: colors.text.primary }]}>Quick log</Text>
             <ScrollView 
                 horizontal 
                 showsHorizontalScrollIndicator={false} 
                 contentContainerStyle={styles.scrollContent}
             >
                 <TouchableOpacity 
-                    style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}
+                    style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                     onPress={onCopyYesterday}
                 >
-                    <View style={[styles.iconContainer, { backgroundColor: colors.background.elevated }]}>
-                        <Ionicons name="copy-outline" size={18} color={colors.accent.primary} />
+                    <View style={[styles.iconContainer, { backgroundColor: colors.tint.accentBg }]}>
+                        <Ionicons name="copy-outline" size={18} color={colors.tint.accentText} />
                     </View>
                     <Text style={[styles.label, { color: colors.text.primary }]} numberOfLines={1}>Yesterday</Text>
                 </TouchableOpacity>
@@ -46,16 +47,16 @@ export const ShortcutsBar: React.FC<ShortcutsBarProps> = ({
                 {savedMeals.slice(0, 3).map((meal) => (
                     <TouchableOpacity 
                         key={`saved-${meal.id}`} 
-                        style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}
+                        style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                         onPress={() => onSelectSavedMeal(meal)}
                         onLongPress={() => onLongPressSavedMeal(meal)}
                     >
-                        <View style={[styles.iconContainer, { backgroundColor: colors.background.elevated }]}>
-                            <Ionicons name="star" size={18} color="#FFD700" />
+                        <View style={[styles.iconContainer, { backgroundColor: colors.tint.orangeBg }]}>
+                            <Ionicons name="star" size={18} color={colors.tint.orangeText} />
                         </View>
                         <Text style={[styles.label, { color: colors.text.primary }]} numberOfLines={1}>{meal.name}</Text>
                         <View style={[styles.badge, { backgroundColor: colors.accent.primary }]}>
-                            <Text style={styles.badgeText}>+</Text>
+                            <Text style={[styles.badgeText, { color: colors.text.inverse }]}>+</Text>
                         </View>
                     </TouchableOpacity>
                 ))}
@@ -63,11 +64,11 @@ export const ShortcutsBar: React.FC<ShortcutsBarProps> = ({
                 {sortedRecent.map((food) => (
                     <TouchableOpacity 
                         key={`recent-${food.id}`} 
-                        style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}
+                        style={[styles.shortcut, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
                         onPress={() => onSelectRecent(food)}
                     >
-                        <View style={[styles.iconContainer, { backgroundColor: colors.background.elevated }]}>
-                            <Ionicons name="time-outline" size={18} color={colors.accent.primary} />
+                        <View style={[styles.iconContainer, { backgroundColor: colors.tint.accentBg }]}>
+                            <Ionicons name="time-outline" size={18} color={colors.tint.accentText} />
                         </View>
                         <Text style={[styles.label, { color: colors.text.primary }]} numberOfLines={1}>{food.name}</Text>
                         
@@ -78,7 +79,7 @@ export const ShortcutsBar: React.FC<ShortcutsBarProps> = ({
                         )}
 
                         <View style={[styles.badge, { backgroundColor: colors.accent.primary }]}>
-                            <Text style={styles.badgeText}>+</Text>
+                            <Text style={[styles.badgeText, { color: colors.text.inverse }]}>+</Text>
                         </View>
                     </TouchableOpacity>
                 ))}
@@ -91,67 +92,16 @@ const styles = StyleSheet.create({
     container: {
         marginBottom: 24,
     },
-    title: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        letterSpacing: 1,
-        marginBottom: 12,
-        marginLeft: 4,
-    },
+    title: { fontFamily: fonts.heading, fontSize: 18, marginBottom: 12 },
     scrollContent: {
         paddingRight: 20,
         gap: 12,
     },
-    shortcut: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        minWidth: 120,
-        position: 'relative',
-    },
-    iconContainer: {
-        width: 32,
-        height: 32,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    label: {
-        fontSize: 14,
-        fontWeight: '600',
-        flex: 1,
-    },
-    badge: {
-        position: 'absolute',
-        top: -6,
-        right: -6,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: '#fff', // Simplified for now, will match theme in final pass if needed
-    },
-    badgeText: {
-        color: '#fff',
-        fontSize: 12,
-        fontWeight: 'bold',
-    },
-    freqBadge: {
-        position: 'absolute',
-        top: 4,
-        right: 12,
-        paddingHorizontal: 4,
-        paddingVertical: 1,
-        borderRadius: 4,
-    },
-    freqText: {
-        fontSize: 8,
-        fontWeight: 'bold',
-    }
+    shortcut: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 20, borderWidth: 1, minWidth: 130, maxWidth: 240 },
+    iconContainer: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    label: { fontSize: 14, fontWeight: '600', flexShrink: 1, flexGrow: 1 },
+    badge: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    badgeText: { fontSize: 15, lineHeight: 18, fontWeight: '700' },
+    freqBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    freqText: { fontSize: 11, fontWeight: '600' },
 });

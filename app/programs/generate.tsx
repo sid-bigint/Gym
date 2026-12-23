@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../src/store/useTheme';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
-import { spacing, borderRadius } from '../../src/constants/theme';
+import { fonts, spacing } from '../../src/constants/theme';
 import {
     generateWorkoutProgram,
     GenerateWorkoutParams,
@@ -48,10 +47,10 @@ const EQUIPMENT_OPTIONS: { value: Equipment; label: string; icon: string }[] = [
 
 const DURATION_OPTIONS: Duration[] = [30, 45, 60, 75, 90];
 
-const EXPERIENCE_OPTIONS: { value: Experience; label: string; color: string }[] = [
-    { value: 'beginner', label: 'Beginner', color: '#34C759' },
-    { value: 'intermediate', label: 'Intermediate', color: '#FF9500' },
-    { value: 'advanced', label: 'Advanced', color: '#FF3B30' },
+const EXPERIENCE_OPTIONS: { value: Experience; label: string }[] = [
+    { value: 'beginner', label: 'Beginner' },
+    { value: 'intermediate', label: 'Intermediate' },
+    { value: 'advanced', label: 'Advanced' },
 ];
 
 const GOAL_OPTIONS: { value: Goal; label: string; description: string; icon: string }[] = [
@@ -194,7 +193,7 @@ export default function GenerateWorkoutScreen() {
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
             {/* Split Type */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Training Split</Text>
+                <Text style={styles.sectionTitle}>Training split</Text>
                 <Text style={styles.sectionSubtitle}>How do you want to organize your workouts?</Text>
                 <View style={styles.optionsGrid}>
                     {SPLIT_OPTIONS.map(option => (
@@ -209,11 +208,11 @@ export default function GenerateWorkoutScreen() {
                             <Ionicons
                                 name={option.icon as any}
                                 size={24}
-                                color={splitType === option.value ? colors.accent.primary : colors.text.secondary}
+                                color={splitType === option.value ? colors.tint.accentText : colors.text.secondary}
                             />
                             <Text style={[
                                 styles.splitLabel,
-                                splitType === option.value && { color: colors.accent.primary },
+                                splitType === option.value && { color: colors.tint.accentText },
                             ]}>
                                 {option.label}
                             </Text>
@@ -225,7 +224,7 @@ export default function GenerateWorkoutScreen() {
 
             {/* Days Per Week */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Days Per Week</Text>
+                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Days per week</Text>
                 <View style={styles.daysRow}>
                     {DAYS_OPTIONS.map(day => (
                         <TouchableOpacity
@@ -249,7 +248,7 @@ export default function GenerateWorkoutScreen() {
 
             {/* Equipment */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Available Equipment</Text>
+                <Text style={styles.sectionTitle}>Available equipment</Text>
                 <Text style={styles.sectionSubtitle}>Select all equipment you have access to</Text>
                 <View style={styles.equipmentGrid}>
                     {EQUIPMENT_OPTIONS.map(item => (
@@ -279,7 +278,7 @@ export default function GenerateWorkoutScreen() {
 
             {/* Duration */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Workout Duration</Text>
+                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Workout duration</Text>
                 <View style={styles.durationRow}>
                     {DURATION_OPTIONS.map(min => (
                         <TouchableOpacity
@@ -303,20 +302,20 @@ export default function GenerateWorkoutScreen() {
 
             {/* Experience */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Experience Level</Text>
+                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Experience level</Text>
                 <View style={styles.experienceRow}>
                     {EXPERIENCE_OPTIONS.map(opt => (
                         <TouchableOpacity
                             key={opt.value}
                             style={[
                                 styles.experienceChip,
-                                experience === opt.value && { backgroundColor: opt.color, borderColor: opt.color },
+                                experience === opt.value && styles.experienceChipSelected,
                             ]}
                             onPress={() => setExperience(opt.value)}
                         >
                             <Text style={[
                                 styles.experienceText,
-                                experience === opt.value && { color: '#fff' },
+                                experience === opt.value && { color: colors.text.inverse },
                             ]}>
                                 {opt.label}
                             </Text>
@@ -327,7 +326,7 @@ export default function GenerateWorkoutScreen() {
 
             {/* Goal */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Primary Goal</Text>
+                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Primary goal</Text>
                 <View style={styles.goalGrid}>
                     {GOAL_OPTIONS.map(opt => (
                         <TouchableOpacity
@@ -341,11 +340,11 @@ export default function GenerateWorkoutScreen() {
                             <Ionicons
                                 name={opt.icon as any}
                                 size={24}
-                                color={goal === opt.value ? colors.accent.primary : colors.text.tertiary}
+                                color={goal === opt.value ? colors.tint.accentText : colors.text.secondary}
                             />
                             <Text style={[
                                 styles.goalLabel,
-                                goal === opt.value && { color: colors.accent.primary },
+                                goal === opt.value && { color: colors.tint.accentText },
                             ]}>
                                 {opt.label}
                             </Text>
@@ -357,28 +356,21 @@ export default function GenerateWorkoutScreen() {
             {/* Generate Button */}
             <View style={styles.buttonContainer}>
                 <TouchableOpacity
-                    style={styles.generateButton}
+                    style={[styles.generateButton, isGenerating && { opacity: 0.7 }]}
                     onPress={handleGenerate}
                     disabled={isGenerating}
                 >
-                    <LinearGradient
-                        colors={[colors.accent.primary, colors.accent.secondary]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.gradientButton}
-                    >
-                        {isGenerating ? (
-                            <>
-                                <ActivityIndicator color="#fff" size="small" />
-                                <Text style={styles.generateButtonText}>Generating...</Text>
-                            </>
-                        ) : (
-                            <>
-                                <Ionicons name="sparkles" size={20} color="#fff" />
-                                <Text style={styles.generateButtonText}>Generate Workout</Text>
-                            </>
-                        )}
-                    </LinearGradient>
+                    {isGenerating ? (
+                        <>
+                            <ActivityIndicator color={colors.text.inverse} size="small" />
+                            <Text style={styles.generateButtonText}>Generating...</Text>
+                        </>
+                    ) : (
+                        <>
+                            <Ionicons name="sparkles" size={20} color={colors.text.inverse} />
+                            <Text style={styles.generateButtonText}>Generate workout</Text>
+                        </>
+                    )}
                 </TouchableOpacity>
             </View>
         </ScrollView>
@@ -394,11 +386,11 @@ export default function GenerateWorkoutScreen() {
                         <Text style={styles.programDescription}>{generatedProgram.description}</Text>
                         <View style={styles.programMeta}>
                             <View style={styles.metaItem}>
-                                <Ionicons name="calendar" size={16} color={colors.accent.primary} />
+                                <Ionicons name="calendar" size={16} color={colors.tint.accentText} />
                                 <Text style={styles.metaText}>{generatedProgram.daysPerWeek} days/week</Text>
                             </View>
                             <View style={styles.metaItem}>
-                                <Ionicons name="time" size={16} color={colors.accent.secondary} />
+                                <Ionicons name="time" size={16} color={colors.tint.blueText} />
                                 <Text style={styles.metaText}>{duration} min sessions</Text>
                             </View>
                         </View>
@@ -443,8 +435,8 @@ export default function GenerateWorkoutScreen() {
                             style={styles.primaryButton}
                             onPress={handleSaveProgram}
                         >
-                            <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                            <Text style={styles.primaryButtonText}>Save Program</Text>
+                            <Ionicons name="checkmark-circle" size={20} color={colors.text.inverse} />
+                            <Text style={styles.primaryButtonText}>Save program</Text>
                         </TouchableOpacity>
                     </View>
                 </>
@@ -458,14 +450,14 @@ export default function GenerateWorkoutScreen() {
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-                    <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
+                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="Go back">
+                    <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
                 </TouchableOpacity>
                 <View style={styles.headerCenter}>
-                    <Ionicons name="sparkles" size={20} color={colors.accent.primary} />
-                    <Text style={styles.headerTitle}>AI Workout Generator</Text>
+                    <Ionicons name="sparkles" size={18} color={colors.tint.accentText} />
+                    <Text style={styles.headerTitle}>AI workout generator</Text>
                 </View>
-                <View style={{ width: 40 }} />
+                <View style={{ width: 44 }} />
             </View>
 
             {/* Step Indicator */}
@@ -475,7 +467,7 @@ export default function GenerateWorkoutScreen() {
                 <View style={[styles.stepDot, currentStep >= 1 && styles.stepDotActive]} />
             </View>
             <Text style={styles.stepLabel}>
-                {currentStep === 0 ? 'Configure Your Program' : 'Review & Save'}
+                {currentStep === 0 ? 'Configure your program' : 'Review and save'}
             </Text>
 
             {/* Content */}
@@ -493,13 +485,18 @@ const createStyles = (colors: any) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: spacing.lg,
+        paddingHorizontal: spacing.xl,
         paddingTop: Platform.OS === 'android' ? 50 : 60,
-        paddingBottom: spacing.md,
+        paddingBottom: spacing.sm,
     },
     backButton: {
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        alignItems: 'center',
         justifyContent: 'center',
     },
     headerCenter: {
@@ -508,20 +505,21 @@ const createStyles = (colors: any) => StyleSheet.create({
         gap: 8,
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        fontSize: 20,
+        lineHeight: 26,
         color: colors.text.primary,
     },
     stepIndicator: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: spacing.md,
+        paddingVertical: spacing.sm,
     },
     stepDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
         backgroundColor: colors.border.primary,
     },
     stepDotActive: {
@@ -529,7 +527,8 @@ const createStyles = (colors: any) => StyleSheet.create({
     },
     stepLine: {
         width: 60,
-        height: 2,
+        height: 3,
+        borderRadius: 2,
         backgroundColor: colors.border.primary,
         marginHorizontal: 8,
     },
@@ -538,9 +537,9 @@ const createStyles = (colors: any) => StyleSheet.create({
     },
     stepLabel: {
         textAlign: 'center',
-        fontSize: 14,
-        color: colors.text.secondary,
-        marginBottom: spacing.md,
+        fontSize: 13,
+        color: colors.text.tertiary,
+        marginBottom: spacing.lg,
     },
     scrollView: {
         flex: 1,
@@ -550,14 +549,18 @@ const createStyles = (colors: any) => StyleSheet.create({
         marginBottom: spacing.xxl,
     },
     sectionTitle: {
+        fontFamily: fonts.heading,
         fontSize: 18,
-        fontWeight: '700',
+        lineHeight: 24,
         color: colors.text.primary,
-        marginBottom: 4,
+    },
+    sectionTitleSpaced: {
+        marginBottom: spacing.md,
     },
     sectionSubtitle: {
         fontSize: 13,
         color: colors.text.tertiary,
+        marginTop: 2,
         marginBottom: spacing.md,
     },
     optionsGrid: {
@@ -566,115 +569,124 @@ const createStyles = (colors: any) => StyleSheet.create({
         gap: 12,
     },
     splitCard: {
-        width: '47%',
-        padding: spacing.md,
-        borderRadius: borderRadius.lg,
+        flexBasis: '45%',
+        flexGrow: 1,
+        padding: 14,
+        borderRadius: 22,
         backgroundColor: colors.background.card,
-        borderWidth: 2,
-        borderColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: colors.border.primary,
         alignItems: 'center',
-        gap: 8,
+        gap: 6,
     },
     splitCardSelected: {
         borderColor: colors.accent.primary,
-        backgroundColor: colors.accent.primary + '10',
+        backgroundColor: colors.tint.accentBg,
     },
     splitLabel: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: '600',
         color: colors.text.primary,
+        textAlign: 'center',
     },
     splitDescription: {
-        fontSize: 11,
+        fontSize: 12,
         color: colors.text.tertiary,
         textAlign: 'center',
     },
     daysRow: {
         flexDirection: 'row',
-        gap: 12,
+        gap: 10,
     },
     dayChip: {
         flex: 1,
-        paddingVertical: 16,
-        borderRadius: borderRadius.md,
+        height: 52,
+        borderRadius: 26,
         backgroundColor: colors.background.card,
         alignItems: 'center',
-        borderWidth: 2,
-        borderColor: 'transparent',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     dayChipSelected: {
         backgroundColor: colors.accent.primary,
         borderColor: colors.accent.primary,
     },
     dayChipText: {
+        fontFamily: fonts.heading,
         fontSize: 18,
-        fontWeight: '700',
         color: colors.text.primary,
     },
     equipmentGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 10,
+        gap: 8,
     },
     equipmentChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 20,
+        minHeight: 44,
+        paddingHorizontal: 16,
+        borderRadius: 22,
         backgroundColor: colors.background.card,
         borderWidth: 1,
         borderColor: colors.border.primary,
     },
     equipmentChipSelected: {
-        backgroundColor: colors.accent.secondary,
-        borderColor: colors.accent.secondary,
+        backgroundColor: colors.accent.primary,
+        borderColor: colors.accent.primary,
     },
     equipmentLabel: {
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: '600',
-        color: colors.text.primary,
+        color: colors.text.secondary,
     },
     durationRow: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 8,
     },
     durationChip: {
         flex: 1,
-        paddingVertical: 14,
-        borderRadius: borderRadius.md,
+        height: 48,
+        borderRadius: 24,
         backgroundColor: colors.background.card,
         alignItems: 'center',
-        borderWidth: 2,
-        borderColor: 'transparent',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     durationChipSelected: {
         backgroundColor: colors.accent.primary,
         borderColor: colors.accent.primary,
     },
     durationText: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '600',
-        color: colors.text.primary,
+        color: colors.text.secondary,
     },
     experienceRow: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 8,
     },
     experienceChip: {
         flex: 1,
-        paddingVertical: 12,
-        borderRadius: borderRadius.md,
+        height: 48,
+        borderRadius: 24,
         backgroundColor: colors.background.card,
         alignItems: 'center',
-        borderWidth: 2,
+        justifyContent: 'center',
+        borderWidth: 1,
         borderColor: colors.border.primary,
+    },
+    experienceChipSelected: {
+        backgroundColor: colors.accent.primary,
+        borderColor: colors.accent.primary,
     },
     experienceText: {
         fontSize: 13,
         fontWeight: '600',
-        color: colors.text.primary,
+        color: colors.text.secondary,
     },
     goalGrid: {
         flexDirection: 'row',
@@ -682,42 +694,42 @@ const createStyles = (colors: any) => StyleSheet.create({
         gap: 12,
     },
     goalCard: {
-        width: '47%',
-        padding: spacing.md,
-        borderRadius: borderRadius.lg,
+        flexBasis: '45%',
+        flexGrow: 1,
+        padding: 14,
+        borderRadius: 22,
         backgroundColor: colors.background.card,
-        borderWidth: 2,
-        borderColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: colors.border.primary,
         alignItems: 'center',
         gap: 8,
     },
     goalCardSelected: {
         borderColor: colors.accent.primary,
-        backgroundColor: colors.accent.primary + '10',
+        backgroundColor: colors.tint.accentBg,
     },
     goalLabel: {
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: '600',
         color: colors.text.primary,
+        textAlign: 'center',
     },
     buttonContainer: {
-        paddingVertical: spacing.xl,
+        paddingTop: spacing.sm,
         paddingBottom: 100,
     },
     generateButton: {
-        borderRadius: borderRadius.lg,
-        overflow: 'hidden',
-    },
-    gradientButton: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
-        paddingVertical: 18,
+        height: 54,
+        borderRadius: 27,
+        backgroundColor: colors.accent.primary,
     },
     generateButtonText: {
-        color: '#fff',
-        fontSize: 17,
+        color: colors.text.inverse,
+        fontSize: 16,
         fontWeight: '700',
     },
     // Preview Step Styles
@@ -725,25 +737,31 @@ const createStyles = (colors: any) => StyleSheet.create({
         marginBottom: spacing.xl,
     },
     programName: {
-        fontSize: 24,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 26,
+        lineHeight: 32,
         color: colors.text.primary,
-        marginBottom: 8,
+        marginBottom: 6,
     },
     programDescription: {
         fontSize: 14,
         color: colors.text.secondary,
-        lineHeight: 20,
+        lineHeight: 21,
         marginBottom: spacing.md,
     },
     programMeta: {
         flexDirection: 'row',
-        gap: 20,
+        flexWrap: 'wrap',
+        gap: 8,
     },
     metaItem: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 999,
+        backgroundColor: colors.background.elevated,
     },
     metaText: {
         fontSize: 13,
@@ -752,9 +770,9 @@ const createStyles = (colors: any) => StyleSheet.create({
     },
     workoutCard: {
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
-        padding: spacing.lg,
-        marginBottom: spacing.md,
+        borderRadius: 24,
+        padding: 16,
+        marginBottom: 14,
         borderWidth: 1,
         borderColor: colors.border.primary,
     },
@@ -765,23 +783,27 @@ const createStyles = (colors: any) => StyleSheet.create({
         marginBottom: 8,
     },
     dayBadge: {
-        backgroundColor: colors.accent.primary,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 6,
+        backgroundColor: colors.tint.accentBg,
+        minHeight: 40,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     dayBadgeText: {
-        color: '#fff',
-        fontSize: 11,
-        fontWeight: '700',
+        fontFamily: fonts.heading,
+        color: colors.tint.accentText,
+        fontSize: 13,
     },
     workoutName: {
-        fontSize: 16,
-        fontWeight: '700',
+        flex: 1,
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        lineHeight: 22,
         color: colors.text.primary,
     },
     workoutFocus: {
-        fontSize: 12,
+        fontSize: 13,
         color: colors.text.tertiary,
         marginBottom: spacing.md,
     },
@@ -794,27 +816,27 @@ const createStyles = (colors: any) => StyleSheet.create({
         width: 6,
         height: 6,
         borderRadius: 3,
-        backgroundColor: colors.accent.secondary,
-        marginTop: 6,
+        backgroundColor: colors.accent.primary,
+        marginTop: 7,
         marginRight: 10,
     },
     exerciseInfo: {
         flex: 1,
     },
     exerciseName: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: '600',
         color: colors.text.primary,
         marginBottom: 2,
     },
     exerciseDetails: {
-        fontSize: 12,
+        fontSize: 13,
         color: colors.text.tertiary,
     },
     actionButtonsContainer: {
         flexDirection: 'row',
-        gap: 12,
-        paddingVertical: spacing.xl,
+        gap: 10,
+        paddingTop: spacing.sm,
         paddingBottom: 100,
     },
     secondaryButton: {
@@ -823,11 +845,9 @@ const createStyles = (colors: any) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        paddingVertical: 16,
-        borderRadius: borderRadius.lg,
-        backgroundColor: colors.background.card,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
+        height: 54,
+        borderRadius: 27,
+        backgroundColor: colors.background.elevated,
     },
     secondaryButtonText: {
         fontSize: 15,
@@ -835,18 +855,18 @@ const createStyles = (colors: any) => StyleSheet.create({
         color: colors.text.primary,
     },
     primaryButton: {
-        flex: 2,
+        flex: 1.6,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        paddingVertical: 16,
-        borderRadius: borderRadius.lg,
+        height: 54,
+        borderRadius: 27,
         backgroundColor: colors.accent.primary,
     },
     primaryButtonText: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '700',
-        color: '#fff',
+        color: colors.text.inverse,
     },
 });

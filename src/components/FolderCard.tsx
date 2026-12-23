@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../store/useTheme';
+import { fonts } from '../constants/theme';
 
 interface FolderCardProps {
     folder: { id: number, name: string };
@@ -22,8 +23,10 @@ export function FolderCard({ folder, count, isExpanded, onToggle, onDelete, onRe
             activeOpacity={0.7}
         >
             <View style={styles.leftContent}>
-                <Ionicons name={isExpanded ? "folder-open" : "folder"} size={24} color={colors.accent.primary} />
-                <View style={{ marginLeft: 12 }}>
+                <View style={[styles.iconTile, { backgroundColor: colors.tint.blueBg }]}>
+                    <Ionicons name={isExpanded ? "folder-open" : "folder"} size={20} color={colors.tint.blueText} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={[styles.name, { color: colors.text.primary }]}>{folder.name}</Text>
                     <Text style={[styles.count, { color: colors.text.tertiary }]}>{count} routines</Text>
                 </View>
@@ -31,13 +34,13 @@ export function FolderCard({ folder, count, isExpanded, onToggle, onDelete, onRe
 
             <View style={styles.rightContent}>
                 {onRename && (
-                    <TouchableOpacity onPress={() => onRename(folder.id, folder.name)} style={{ padding: 8, marginRight: 4 }}>
+                    <TouchableOpacity onPress={() => onRename(folder.id, folder.name)} style={styles.action} accessibilityRole="button" accessibilityLabel="Rename folder">
                         <Ionicons name="pencil" size={18} color={colors.text.secondary} />
                     </TouchableOpacity>
                 )}
                 {onDelete && (
-                    <TouchableOpacity onPress={() => onDelete(folder.id)} style={{ padding: 8, marginRight: 8 }}>
-                        <Ionicons name="trash" size={18} color={colors.status.error} />
+                    <TouchableOpacity onPress={() => onDelete(folder.id)} style={styles.action} accessibilityRole="button" accessibilityLabel="Delete folder">
+                        <Ionicons name="trash" size={18} color={colors.tint.redText} />
                     </TouchableOpacity>
                 )}
                 <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={20} color={colors.text.tertiary} />
@@ -51,17 +54,31 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 16,
-        borderRadius: 16,
+        padding: 14,
+        borderRadius: 22,
         borderWidth: 1,
     },
+    iconTile: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    action: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     leftContent: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
     },
     name: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontFamily: fonts.heading,
+        fontSize: 17,
         marginBottom: 2,
     },
     count: {

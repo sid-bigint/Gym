@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../store/useTheme';
-import { spacing, shadows } from '../../constants/theme';
+import { fonts } from '../../constants/theme';
 import { InsightEngine, Insight } from '../../services/InsightEngine';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export function AIInsightsWidget() {
-    const { colors, mode } = useTheme();
+    const { colors } = useTheme();
     const [insights, setInsights] = useState<Insight[]>([]);
     const [loading, setLoading] = useState(true);
     const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -51,40 +50,36 @@ export function AIInsightsWidget() {
         }
     };
 
-    const getColorForType = (type: Insight['type']) => {
+    const getTintForType = (type: Insight['type']) => {
+        const { tint } = colors;
         switch(type) {
-            case 'performance': return '#3B82F6';
-            case 'habit': return '#F59E0B';
-            case 'nutrition': return '#10B981';
-            case 'celebration': return '#8B5CF6';
-            default: return '#22C55E';
+            case 'performance': return { bg: tint.blueBg, fg: tint.blueText };
+            case 'habit': return { bg: tint.orangeBg, fg: tint.orangeText };
+            case 'celebration': return { bg: tint.purpleBg, fg: tint.purpleText };
+            default: return { bg: tint.accentBg, fg: tint.accentText };
         }
     };
 
     return (
         <Animated.View style={{ opacity: fadeAnim }}>
-            <View style={[styles.container, { backgroundColor: colors.background.card }]}>
+            <View style={[styles.container, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                 <View style={styles.header}>
                     <View style={styles.headerLeft}>
-                        <Ionicons name="sparkles" size={16} color="#8B5CF6" />
-                        <Text style={[styles.headerTitle, { color: colors.text.secondary }]}>AI INSIGHTS</Text>
+                        <Ionicons name="sparkles" size={16} color={colors.tint.purpleText} />
+                        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>AI insights</Text>
                     </View>
-                    <Text style={styles.headerSubtitle}>Updated Today</Text>
+                    <Text style={[styles.headerSubtitle, { color: colors.text.tertiary }]}>Updated today</Text>
                 </View>
 
                 <View style={styles.insightList}>
                     {insights.map((insight, idx) => (
                         <View key={insight.id} style={[
                             styles.insightCard, 
-                            { 
-                                backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
-                                borderTopWidth: idx > 0 ? 1 : 0,
-                                borderColor: mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
-                            }
+                            { borderTopWidth: idx > 0 ? 1 : 0, borderColor: colors.border.primary }
                         ]}>
                             <View style={styles.iconCol}>
-                                <View style={[styles.iconBox, { backgroundColor: getColorForType(insight.type) + '20' }]}>
-                                    <Ionicons name={getIconForType(insight.type)} size={20} color={getColorForType(insight.type)} />
+                                <View style={[styles.iconBox, { backgroundColor: getTintForType(insight.type).bg }]}>
+                                    <Ionicons name={getIconForType(insight.type)} size={20} color={getTintForType(insight.type).fg} />
                                 </View>
                             </View>
                             <View style={styles.contentCol}>
@@ -95,8 +90,8 @@ export function AIInsightsWidget() {
                                     {insight.message}
                                 </Text>
                                 {insight.actionable_advice && (
-                                    <View style={styles.adviceBox}>
-                                        <Text style={[styles.adviceText, { color: getColorForType(insight.type) }]}>
+                                    <View style={[styles.adviceBox, { backgroundColor: colors.background.elevated }]}>
+                                        <Text style={[styles.adviceText, { color: getTintForType(insight.type).fg }]}>
                                             <Text style={{fontWeight: '800'}}>Tip:</Text> {insight.actionable_advice}
                                         </Text>
                                     </View>
@@ -111,72 +106,18 @@ export function AIInsightsWidget() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        padding: spacing.lg,
-        borderRadius: 24,
-        marginBottom: spacing.xl,
-        ...shadows.sm,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 16,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    headerTitle: {
-        fontSize: 11,
-        fontWeight: '800',
-        letterSpacing: 1.5,
-    },
-    headerSubtitle: {
-        fontSize: 10,
-        color: 'rgba(139,92,246,0.8)',
-        fontWeight: '600',
-    },
-    insightList: {
-        flexDirection: 'column',
-    },
-    insightCard: {
-        flexDirection: 'row',
-        paddingVertical: 12,
-        gap: 12,
-    },
-    iconCol: {
-        paddingTop: 2,
-    },
-    iconBox: {
-        width: 36,
-        height: 36,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    contentCol: {
-        flex: 1,
-    },
-    insightTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        marginBottom: 4,
-    },
-    insightMessage: {
-        fontSize: 13,
-        lineHeight: 18,
-        marginBottom: 8,
-    },
-    adviceBox: {
-        backgroundColor: 'rgba(255,255,255,0.03)',
-        padding: 10,
-        borderRadius: 8,
-    },
-    adviceText: {
-        fontSize: 12,
-        fontWeight: '500',
-        lineHeight: 16,
-    }
+    container: { padding: 16, borderRadius: 24, borderWidth: 1 },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+    headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    headerTitle: { fontFamily: fonts.heading, fontSize: 17 },
+    headerSubtitle: { fontSize: 12 },
+    insightList: { flexDirection: 'column' },
+    insightCard: { flexDirection: 'row', paddingVertical: 12, gap: 12 },
+    iconCol: { paddingTop: 2 },
+    iconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    contentCol: { flex: 1 },
+    insightTitle: { fontSize: 15, fontWeight: '600', marginBottom: 4 },
+    insightMessage: { fontSize: 13, lineHeight: 18, marginBottom: 8 },
+    adviceBox: { padding: 10, borderRadius: 14 },
+    adviceText: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
 });

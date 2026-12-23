@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, ScrollView, Dimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
@@ -9,14 +9,13 @@ import { useProgressStore } from '../../src/store/useProgressStore';
 import { useTheme } from '../../src/store/useTheme';
 import { useScreenPadding } from '../../src/store/useScreenPadding';
 import { Ionicons } from '@expo/vector-icons';
-import { spacing, borderRadius, shadows } from '../../src/constants/theme';
+import { fonts, spacing, borderRadius } from '../../src/constants/theme';
 import { format } from 'date-fns';
 import { buildWorkoutChartData, buildNutritionCharts, buildBodyCharts, buildWorkoutStats, buildTrainingAnalytics } from '../../src/utils/analyticsMath';
 import { LineChart } from 'react-native-chart-kit';
-import { LinearGradient } from 'expo-linear-gradient';
 import LevelInfoModal from '../../src/components/dashboard/LevelInfoModal';
 import { useAlertStore } from '../../src/store/useAlertStore';
-import { MuscleVisualizerCard, WeeklyMuscleHeatmap, MuscleProgressChart } from '../../src/components/MuscleVisualizerCard';
+import { WeeklyMuscleHeatmap, MuscleProgressChart } from '../../src/components/MuscleVisualizerCard';
 import useMuscleStore, { MuscleGroup } from '../../src/store/useMuscleStore';
 import MuscleRepository from '../../src/repositories/MuscleRepository';
 import { MuscleRecoveryTracker, RecoveryData } from '../../src/components/MuscleRecoveryTracker';
@@ -26,6 +25,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ContextualTipBanner } from '../../src/components/ContextualTipBanner';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
+// Page padding (20) + card padding (16) + card border (1), on both sides
+const CHART_WIDTH = SCREEN_WIDTH - 74;
 
 export default function ProgressScreen() {
     const { getWorkoutHistory, deleteWorkoutLog, activeWorkout, exercises } = useWorkoutStore();
@@ -120,27 +121,6 @@ export default function ProgressScreen() {
         }
     }, [user?.id]);
 
-    const renderLegend = () => (
-        <View style={styles.legendContainer}>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#8b5cf6' }]} />
-                <Text style={styles.legendText}>Growth (New PR)</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#2563eb' }]} />
-                <Text style={styles.legendText}>Maintenance</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
-                <Text style={styles.legendText}>Stalled (No PR)</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#f87171' }]} />
-                <Text style={styles.legendText}>Sore/Fatigued</Text>
-            </View>
-        </View>
-    );
-
     const renderMuscleTabContent = () => {
         switch (activeMuscleTab) {
             case 'visualizer':
@@ -150,21 +130,20 @@ export default function ProgressScreen() {
                             muscleData={mergedMuscleData} 
                             onMuscleSelect={setSelectedMuscle}
                         />
-                        {renderLegend()}
                         {selectedMuscle && mergedMuscleData.has(selectedMuscle) && (
                             <View style={styles.quickStatsRow}>
-                                <View style={[styles.quickStatCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                                    <Text style={[styles.quickStatValue, { color: colors.text.primary }]}>
+                                <View style={styles.quickStatCard}>
+                                    <Text style={styles.quickStatLabel}>Today's volume</Text>
+                                    <Text style={styles.quickStatValue}>
                                         {mergedMuscleData.get(selectedMuscle)?.volume.toFixed(0)}
-                                        <Text style={[styles.quickStatUnit, { color: colors.text.tertiary }]}> kg</Text>
+                                        <Text style={styles.quickStatUnit}> kg</Text>
                                     </Text>
-                                    <Text style={[styles.quickStatLabel, { color: colors.text.tertiary }]}>Today's Volume</Text>
                                 </View>
-                                <View style={[styles.quickStatCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                                    <Text style={[styles.quickStatValue, { color: colors.text.primary }]}>
+                                <View style={styles.quickStatCard}>
+                                    <Text style={styles.quickStatLabel}>Sets</Text>
+                                    <Text style={styles.quickStatValue}>
                                         {mergedMuscleData.get(selectedMuscle)?.setCount}
                                     </Text>
-                                    <Text style={[styles.quickStatLabel, { color: colors.text.tertiary }]}>Sets</Text>
                                 </View>
                             </View>
                         )}
@@ -181,10 +160,17 @@ export default function ProgressScreen() {
                     </View>
                 );
             case 'analytics':
+                if (!Array.from(muscleStore.weeklyData.values()).some(volumes => volumes.some(v => v > 0))) {
+                    return (
+                        <View style={styles.emptyChart}>
+                            <MaterialCommunityIcons name="chart-box-outline" size={36} color={colors.text.tertiary} />
+                            <Text style={styles.emptyText}>No muscle data this week. Log a workout to fill this in.</Text>
+                        </View>
+                    );
+                }
                 return (
                     <View style={{ flex: 1 }}>
                         <WeeklyMuscleHeatmap weeklyData={muscleStore.weeklyData} />
-                        <View style={{ height: 20 }} />
                         <MuscleProgressChart 
                             muscleData={new Map(Array.from(muscleStore.weeklyData.entries()).map(([mg, volumes]) => {
                                 const vol = volumes.reduce((a, b) => a + b, 0);
@@ -319,6 +305,47 @@ export default function ProgressScreen() {
 
     const trainingAnalytics = useMemo(() => buildTrainingAnalytics(workouts), [workouts]);
 
+    const renderChart = (data: any, decimalPlaces: number, height = 200, yAxisSuffix = '') => (
+        <LineChart
+            data={data}
+            width={CHART_WIDTH}
+            height={height}
+            yAxisSuffix={yAxisSuffix}
+            withVerticalLines={false}
+            chartConfig={{
+                backgroundColor: colors.background.card,
+                backgroundGradientFrom: colors.background.card,
+                backgroundGradientTo: colors.background.card,
+                decimalPlaces,
+                strokeWidth: 3,
+                color: () => colors.accent.primary,
+                labelColor: () => colors.text.tertiary,
+                fillShadowGradientFrom: colors.accent.primary,
+                fillShadowGradientFromOpacity: 0.15,
+                fillShadowGradientTo: colors.accent.primary,
+                fillShadowGradientToOpacity: 0,
+                propsForBackgroundLines: { stroke: colors.border.primary, strokeDasharray: '' },
+                propsForLabels: { fontSize: 11 },
+                propsForDots: { r: '4', strokeWidth: '0' },
+            }}
+            bezier
+            style={styles.chart}
+        />
+    );
+
+    const renderChartEmpty = (icon: React.ComponentProps<typeof Ionicons>['name'], message: string) => (
+        <View style={styles.chartEmpty}>
+            <Ionicons name={icon} size={36} color={colors.text.tertiary} />
+            <Text style={styles.emptyText}>{message}</Text>
+        </View>
+    );
+
+    const hasCalories = nutritionCharts.calories.datasets[0].data.some((v: number) => v > 0);
+    const hasProtein = nutritionCharts.protein.datasets[0].data.some((v: number) => v > 0);
+    const weightChange = parseFloat(stats.weightChange);
+    const xpGoal = (user?.level || 1) * 100;
+    const xpPercent = ((user?.xp || 0) / xpGoal) * 100;
+
     const handleDeleteWorkout = (id: number) => {
         useAlertStore.getState().showAlert(
             "Delete Workout",
@@ -358,13 +385,14 @@ export default function ProgressScreen() {
                         <Text style={styles.workoutName}>{item.routineName || 'Quick Workout'}</Text>
                         <Text style={styles.workoutDate}>{format(date, 'MMM d, yyyy • h:mm a')}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <TouchableOpacity
                             onPress={() => handleDeleteWorkout(item.id)}
-                            style={{ padding: 8 }}
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            style={styles.deleteBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel="Delete workout"
                         >
-                            <Ionicons name="trash-outline" size={18} color={'#ff4444'} />
+                            <Ionicons name="trash-outline" size={18} color={colors.tint.redText} />
                         </TouchableOpacity>
                         <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
                     </View>
@@ -372,15 +400,15 @@ export default function ProgressScreen() {
 
                 <View style={styles.statsRow}>
                     <View style={styles.statItem}>
-                        <Ionicons name="time-outline" size={14} color={colors.accent.primary} />
+                        <Ionicons name="time-outline" size={14} color={colors.tint.accentText} />
                         <Text style={styles.statText}>{item.duration} min</Text>
                     </View>
                     <View style={styles.statItem}>
-                        <Ionicons name="barbell-outline" size={14} color={colors.accent.secondary} />
+                        <Ionicons name="barbell-outline" size={14} color={colors.tint.blueText} />
                         <Text style={styles.statText}>{((item.volume || 0) / 1000).toFixed(1)}k kg</Text>
                     </View>
                     <View style={styles.statItem}>
-                        <Ionicons name="list-outline" size={14} color={colors.accent.primary} />
+                        <Ionicons name="list-outline" size={14} color={colors.tint.orangeText} />
                         <Text style={styles.statText}>{item.setsCount || 0} sets</Text>
                     </View>
                 </View>
@@ -389,7 +417,7 @@ export default function ProgressScreen() {
                     <View style={styles.prStrip}>
                         {workoutPrs.slice(0, 2).map((pr: any, index: number) => (
                             <View key={`${pr.type}-${index}`} style={styles.prPill}>
-                                <Ionicons name={pr.icon as any} size={12} color={colors.accent.warning} />
+                                <Ionicons name={pr.icon as any} size={12} color={colors.tint.purpleText} />
                                 <Text style={styles.prPillText} numberOfLines={1}>
                                     {pr.exercise ? `${pr.exercise}: ` : ''}{pr.type}
                                 </Text>
@@ -431,16 +459,16 @@ export default function ProgressScreen() {
     return (
             <View style={styles.container}>
             <View style={styles.header}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                    <Text style={[styles.headerTitle, { marginBottom: 0 }]}>Progress</Text>
+                <View style={styles.titleRow}>
+                    <Text style={styles.headerTitle}>Progress</Text>
                     {user?.level && (
                         <TouchableOpacity 
                             style={styles.levelBadge}
                             onPress={() => setShowLevelInfo(true)}
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="star" size={12} color="#F59E0B" />
-                            <Text style={styles.levelText}>Lvl {user.level}</Text>
+                            <Ionicons name="star" size={12} color={colors.tint.orangeText} />
+                            <Text style={styles.levelText}>Level {user.level}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -450,24 +478,24 @@ export default function ProgressScreen() {
                     onClose={() => setShowLevelInfo(false)} 
                     user={user} 
                 />
-                <View style={[styles.toggleContainer, { backgroundColor: colors.background.elevated }]}>
+                <View style={styles.toggleContainer}>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'heatmap' && { backgroundColor: colors.background.card }]}
+                        style={[styles.toggleBtn, viewMode === 'heatmap' && styles.toggleBtnActive]}
                         onPress={() => setViewMode('heatmap')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'heatmap' && { color: colors.accent.primary }]}>Body Map</Text>
+                        <Text style={[styles.toggleText, viewMode === 'heatmap' && styles.toggleTextActive]}>Body map</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'history' && { backgroundColor: colors.background.card }]}
+                        style={[styles.toggleBtn, viewMode === 'history' && styles.toggleBtnActive]}
                         onPress={() => setViewMode('history')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'history' && { color: colors.accent.primary }]}>History</Text>
+                        <Text style={[styles.toggleText, viewMode === 'history' && styles.toggleTextActive]}>History</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'insights' && { backgroundColor: colors.background.card }]}
+                        style={[styles.toggleBtn, viewMode === 'insights' && styles.toggleBtnActive]}
                         onPress={() => setViewMode('insights')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'insights' && { color: colors.accent.primary }]}>Insights</Text>
+                        <Text style={[styles.toggleText, viewMode === 'insights' && styles.toggleTextActive]}>Insights</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -475,7 +503,7 @@ export default function ProgressScreen() {
             {viewMode === 'heatmap' ? (
                 <ScrollView 
                     style={{ flex: 1 }}
-                    contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+                    contentContainerStyle={styles.mapContent}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent.primary} />
                     }
@@ -493,18 +521,18 @@ export default function ProgressScreen() {
                                 onPress={() => setActiveMuscleTab(tab.id as any)}
                                 style={[
                                     styles.visualizerTabItem,
-                                    activeMuscleTab === tab.id && { backgroundColor: colors.accent.primary }
+                                    activeMuscleTab === tab.id && styles.chipActive
                                 ]}
                             >
                                 <MaterialCommunityIcons 
                                     name={tab.icon as any} 
-                                    size={18} 
-                                    color={activeMuscleTab === tab.id ? '#fff' : colors.text.tertiary} 
+                                    size={16} 
+                                    color={activeMuscleTab === tab.id ? colors.text.inverse : colors.text.secondary} 
                                 />
                                 <Text style={[
                                     styles.visualizerTabLabel,
-                                    { color: activeMuscleTab === tab.id ? '#fff' : colors.text.tertiary }
-                                ]}>
+                                    activeMuscleTab === tab.id && styles.chipTextActive
+                                ]} numberOfLines={1}>
                                     {tab.label}
                                 </Text>
                             </TouchableOpacity>
@@ -539,13 +567,16 @@ export default function ProgressScreen() {
                     }
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
-                            <Ionicons name="calendar-outline" size={64} color={colors.text.disabled} />
-                            <Text style={styles.emptyText}>No workouts recorded yet.</Text>
+                            <View style={styles.emptyIcon}>
+                                <Ionicons name="calendar-outline" size={28} color={colors.tint.accentText} />
+                            </View>
+                            <Text style={styles.emptyTitle}>No workouts yet</Text>
+                            <Text style={styles.emptyText}>Finish your first session and it will show up here.</Text>
                             <TouchableOpacity
                                 style={styles.startBtn}
                                 onPress={() => router.navigate('/(tabs)/routines')}
                             >
-                                <Text style={styles.startBtnText}>Go to Routines</Text>
+                                <Text style={styles.startBtnText}>Go to routines</Text>
                             </TouchableOpacity>
                         </View>
                     }
@@ -557,295 +588,192 @@ export default function ProgressScreen() {
                     <View style={styles.subToggleContainer}>
                         <TouchableOpacity
                             onPress={() => setSubViewMode('workout')}
-                            style={[styles.subToggleBtn, subViewMode === 'workout' && { backgroundColor: colors.accent.primary + '15', borderColor: colors.accent.primary }]}
+                            style={[styles.subToggleBtn, subViewMode === 'workout' && styles.chipActive]}
                         >
-                            <Ionicons name="barbell" size={18} color={subViewMode === 'workout' ? colors.accent.primary : colors.text.tertiary} />
-                            <Text style={[styles.subToggleText, subViewMode === 'workout' && { color: colors.accent.primary }]}>Lift</Text>
+                            <Ionicons name="barbell" size={16} color={subViewMode === 'workout' ? colors.text.inverse : colors.text.secondary} />
+                            <Text style={[styles.subToggleText, subViewMode === 'workout' && styles.chipTextActive]}>Lift</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={() => setSubViewMode('nutrition')}
-                            style={[styles.subToggleBtn, subViewMode === 'nutrition' && { backgroundColor: colors.accent.secondary + '15', borderColor: colors.accent.secondary }]}
+                            style={[styles.subToggleBtn, subViewMode === 'nutrition' && styles.chipActive]}
                         >
-                            <Ionicons name="nutrition" size={18} color={subViewMode === 'nutrition' ? colors.accent.secondary : colors.text.tertiary} />
-                            <Text style={[styles.subToggleText, subViewMode === 'nutrition' && { color: colors.accent.secondary }]}>Food</Text>
+                            <Ionicons name="nutrition" size={16} color={subViewMode === 'nutrition' ? colors.text.inverse : colors.text.secondary} />
+                            <Text style={[styles.subToggleText, subViewMode === 'nutrition' && styles.chipTextActive]}>Food</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={() => setSubViewMode('body')}
-                            style={[styles.subToggleBtn, subViewMode === 'body' && { backgroundColor: colors.accent.success + '15', borderColor: colors.accent.success }]}
+                            style={[styles.subToggleBtn, subViewMode === 'body' && styles.chipActive]}
                         >
-                            <Ionicons name="speedometer" size={18} color={subViewMode === 'body' ? colors.accent.success : colors.text.tertiary} />
-                            <Text style={[styles.subToggleText, subViewMode === 'body' && { color: colors.accent.success }]}>Body</Text>
+                            <Ionicons name="speedometer" size={16} color={subViewMode === 'body' ? colors.text.inverse : colors.text.secondary} />
+                            <Text style={[styles.subToggleText, subViewMode === 'body' && styles.chipTextActive]}>Body</Text>
                         </TouchableOpacity>
                     </View>
 
                     {subViewMode === 'workout' && (
                         <>
-                            <TouchableOpacity 
-                                style={[styles.levelCard, { backgroundColor: colors.background.card }]}
+                            <View style={styles.card}>
+                                <Text style={styles.heroLabel}>Total volume</Text>
+                                <Text style={styles.heroValue}>
+                                    {stats.totalVolume}k<Text style={styles.heroUnit}> kg</Text>
+                                </Text>
+                                {chartData ? (
+                                    <>
+                                        <Text style={styles.cardSub}>Volume per session, latest 7 workouts</Text>
+                                        {renderChart(chartData, 1, 200, 'k')}
+                                    </>
+                                ) : renderChartEmpty('analytics', 'Track workouts to see volume trends')}
+                            </View>
+
+                            <View style={styles.statsGrid}>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Workouts</Text>
+                                    <Text style={styles.miniStatValue}>{stats.totalWorkouts}</Text>
+                                </View>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Sets</Text>
+                                    <Text style={styles.miniStatValue}>{stats.totalSets}</Text>
+                                </View>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Avg time</Text>
+                                    <Text style={styles.miniStatValue}>
+                                        {stats.avgDuration}<Text style={styles.miniStatUnit}> min</Text>
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.statsGrid}>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Best session volume</Text>
+                                    <Text style={styles.miniStatValue}>
+                                        {(trainingAnalytics.bestSessionVolume / 1000).toFixed(1)}k<Text style={styles.miniStatUnit}> kg</Text>
+                                    </Text>
+                                    <Text style={styles.cardSub} numberOfLines={1}>
+                                        {trainingAnalytics.bestSession?.routineName || 'No workout yet'}
+                                    </Text>
+                                </View>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Exercises tracked</Text>
+                                    <Text style={styles.miniStatValue}>{stats.uniqueExercises}</Text>
+                                    <Text style={styles.cardSub} numberOfLines={1}>with measurable sets</Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Personal records</Text>
+                                {trainingAnalytics.recentPrs.length > 0 ? (
+                                    trainingAnalytics.recentPrs.map((pr, index) => (
+                                        <View key={`${pr.workoutId}-${pr.type}-${index}`} style={styles.listRow}>
+                                            <View style={styles.prIcon}>
+                                                <Ionicons name={pr.icon as any} size={20} color={colors.tint.purpleText} />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.rowTitle}>{pr.type}</Text>
+                                                <Text style={styles.rowSub} numberOfLines={1}>
+                                                    {pr.exercise ? `${pr.exercise} • ` : ''}{pr.label}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    ))
+                                ) : renderChartEmpty('trophy-outline', 'Complete repeat workouts to unlock PRs')}
+                            </View>
+
+                            {trainingAnalytics.topExercises.length > 0 && (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Exercise summary</Text>
+                                    {trainingAnalytics.topExercises.map((exercise) => (
+                                        <View key={exercise.name} style={styles.listRow}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.rowTitle}>{exercise.name}</Text>
+                                                <Text style={styles.rowSub}>
+                                                    Best {exercise.bestWeight} kg • est. 1RM {exercise.bestEstimatedOneRepMax} kg
+                                                </Text>
+                                            </View>
+                                            <Text style={styles.leaderboardValue}>{Math.round(exercise.volume)} kg</Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+
+                            <TouchableOpacity
+                                style={styles.card}
                                 onPress={() => setShowLevelInfo(true)}
                                 activeOpacity={0.9}
                             >
                                 <View style={styles.levelCardHeader}>
                                     <View style={styles.levelIconContainer}>
-                                        <Ionicons name="star" size={20} color="#F59E0B" />
+                                        <Ionicons name="star" size={20} color={colors.tint.orangeText} />
                                     </View>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={[styles.levelCardTitle, { color: colors.text.primary }]}>Level {user?.level || 1}</Text>
-                                        <Text style={[styles.levelCardSub, { color: colors.text.tertiary }]}>
-                                            {user?.xp || 0} / {(user?.level || 1) * 100} XP to Level {(user?.level || 1) + 1}
+                                        <Text style={styles.cardTitle}>Level {user?.level || 1}</Text>
+                                        <Text style={styles.rowSub}>
+                                            {user?.xp || 0} / {xpGoal} XP to level {(user?.level || 1) + 1}
                                         </Text>
                                     </View>
-                                    <Text style={[styles.xpPercentage, { color: colors.accent.primary }]}>
-                                        {Math.round(((user?.xp || 0) / ((user?.level || 1) * 100)) * 100)}%
-                                    </Text>
+                                    <Text style={styles.xpPercentage}>{Math.round(xpPercent)}%</Text>
                                 </View>
-                                <View style={[styles.xpTrack, { backgroundColor: colors.border.secondary }]}>
-                                    <LinearGradient
-                                        colors={['#F59E0B', '#EF4444']}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={[styles.xpFill, { width: `${Math.min(((user?.xp || 0) / ((user?.level || 1) * 100)) * 100, 100)}%` }]}
-                                    />
+                                <View style={styles.xpTrack}>
+                                    <View style={[styles.xpFill, { width: `${Math.min(xpPercent, 100)}%` }]} />
                                 </View>
                             </TouchableOpacity>
-
-                            <View style={styles.sectionHeader}>
-                                <Ionicons name="stats-chart" size={20} color={colors.accent.primary} />
-                                <Text style={styles.sectionTitle}>Training Performance</Text>
-                            </View>
-
-                            {stats && (
-                                <View style={styles.statsGrid}>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.primary + '20' }]}>
-                                        <Text style={styles.miniStatValue}>{stats.totalWorkouts}</Text>
-                                        <Text style={styles.miniStatLabel}>Workouts</Text>
-                                    </View>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.primary + '20' }]}>
-                                        <Text style={styles.miniStatValue}>{stats.avgDuration}m</Text>
-                                        <Text style={styles.miniStatLabel}>Avg Time</Text>
-                                    </View>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.primary + '20' }]}>
-                                        <Text style={styles.miniStatValue}>{stats.totalVolume}k</Text>
-                                        <Text style={styles.miniStatLabel}>Tot. Tonnes</Text>
-                                    </View>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.primary + '20' }]}>
-                                        <Text style={styles.miniStatValue}>{stats.totalSets}</Text>
-                                        <Text style={styles.miniStatLabel}>Sets</Text>
-                                    </View>
-                                </View>
-                            )}
-
-                            <View style={styles.sectionHeader}>
-                                <Ionicons name="trophy" size={20} color={colors.accent.warning} />
-                                <Text style={styles.sectionTitle}>Records & PRs</Text>
-                            </View>
-
-                            <View style={styles.recordsGrid}>
-                                <View style={styles.recordCard}>
-                                    <Text style={styles.recordLabel}>Best Session Volume</Text>
-                                    <Text style={styles.recordValue}>{(trainingAnalytics.bestSessionVolume / 1000).toFixed(1)}k kg</Text>
-                                    <Text style={styles.recordMeta} numberOfLines={1}>
-                                        {trainingAnalytics.bestSession?.routineName || 'No workout yet'}
-                                    </Text>
-                                </View>
-                                <View style={styles.recordCard}>
-                                    <Text style={styles.recordLabel}>Exercises Tracked</Text>
-                                    <Text style={styles.recordValue}>{stats.uniqueExercises}</Text>
-                                    <Text style={styles.recordMeta}>with measurable sets</Text>
-                                </View>
-                            </View>
-
-                            {trainingAnalytics.recentPrs.length > 0 ? (
-                                <View style={styles.prList}>
-                                    {trainingAnalytics.recentPrs.map((pr, index) => (
-                                        <View key={`${pr.workoutId}-${pr.type}-${index}`} style={styles.prRow}>
-                                            <View style={styles.prIcon}>
-                                                <Ionicons name={pr.icon as any} size={16} color={colors.accent.warning} />
-                                            </View>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.prTitle}>{pr.type}</Text>
-                                                <Text style={styles.prSubtitle} numberOfLines={1}>
-                                                    {pr.exercise ? `${pr.exercise} • ` : ''}{pr.label}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    ))}
-                                </View>
-                            ) : (
-                                <View style={styles.emptyChart}>
-                                    <Ionicons name="trophy-outline" size={48} color={colors.text.disabled} />
-                                    <Text style={styles.emptyText}>Complete repeat workouts to unlock PRs</Text>
-                                </View>
-                            )}
-
-                            {trainingAnalytics.topExercises.length > 0 && (
-                                <>
-                                    <Text style={styles.chartTitle}>Exercise Summary</Text>
-                                    <View style={styles.exerciseLeaderboard}>
-                                        {trainingAnalytics.topExercises.map((exercise) => (
-                                            <View key={exercise.name} style={styles.leaderboardRow}>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.leaderboardName}>{exercise.name}</Text>
-                                                    <Text style={styles.leaderboardMeta}>
-                                                        Best {exercise.bestWeight}kg • est. 1RM {exercise.bestEstimatedOneRepMax}kg
-                                                    </Text>
-                                                </View>
-                                                <Text style={styles.leaderboardValue}>{Math.round(exercise.volume)}kg</Text>
-                                            </View>
-                                        ))}
-                                    </View>
-                                </>
-                            )}
-
-                            <Text style={styles.chartTitle}>Training Volume (kg)</Text>
-                            {chartData ? (
-                                <LineChart
-                                    data={chartData}
-                                    width={SCREEN_WIDTH - 40}
-                                    height={200}
-                                    chartConfig={{
-                                        backgroundColor: colors.background.primary,
-                                        backgroundGradientFrom: colors.background.card,
-                                        backgroundGradientTo: colors.background.card,
-                                        decimalPlaces: 0,
-                                        color: (opacity = 1) => `rgba(139, 92, 246, ${opacity})`,
-                                        labelColor: (opacity = 1) => colors.text.tertiary,
-                                        style: { borderRadius: 16 },
-                                        propsForDots: { r: "4", strokeWidth: "2", stroke: colors.accent.primary }
-                                    }}
-                                    bezier
-                                    style={{ marginVertical: 8, borderRadius: 16 }}
-                                />
-                            ) : (
-                                <View style={styles.emptyChart}>
-                                    <Ionicons name="analytics" size={48} color={colors.text.disabled} />
-                                    <Text style={styles.emptyText}>Track workouts to see volume trends</Text>
-                                </View>
-                            )}
                         </>
                     )}
 
                     {subViewMode === 'nutrition' && (
                         <>
-                            <View style={styles.sectionHeader}>
-                                <Ionicons name="flame" size={20} color={colors.accent.secondary} />
-                                <Text style={styles.sectionTitle}>Nutrition Summary</Text>
+                            <View style={styles.statsGrid}>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Avg calories</Text>
+                                    <Text style={styles.miniStatValue}>{stats.avgCalories}</Text>
+                                </View>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Avg protein</Text>
+                                    <Text style={styles.miniStatValue}>
+                                        {stats.avgProtein}<Text style={styles.miniStatUnit}> g</Text>
+                                    </Text>
+                                </View>
                             </View>
 
-                            {stats && (
-                                <View style={styles.statsGrid}>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.secondary + '20' }]}>
-                                        <Text style={[styles.miniStatValue, { color: colors.accent.secondary }]}>{stats.avgCalories}</Text>
-                                        <Text style={styles.miniStatLabel}>Avg Calories</Text>
-                                    </View>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.secondary + '20' }]}>
-                                        <Text style={[styles.miniStatValue, { color: colors.accent.secondary }]}>{stats.avgProtein}g</Text>
-                                        <Text style={styles.miniStatLabel}>Avg Protein</Text>
-                                    </View>
-                                </View>
-                            )}
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Daily calories</Text>
+                                {hasCalories
+                                    ? renderChart(nutritionCharts.calories, 0)
+                                    : renderChartEmpty('nutrition', 'Log food to see calorie trends')}
+                            </View>
 
-                            <Text style={styles.chartTitle}>Daily Calories</Text>
-                            {nutritionCharts?.calories ? (
-                                <LineChart
-                                    data={nutritionCharts.calories}
-                                    width={SCREEN_WIDTH - 40}
-                                    height={200}
-                                    chartConfig={{
-                                        backgroundColor: colors.background.primary,
-                                        backgroundGradientFrom: colors.background.card,
-                                        backgroundGradientTo: colors.background.card,
-                                        decimalPlaces: 0,
-                                        color: (opacity = 1) => `rgba(167, 139, 250, ${opacity})`,
-                                        labelColor: (opacity = 1) => colors.text.tertiary,
-                                        style: { borderRadius: 16 },
-                                        propsForDots: { r: "4", strokeWidth: "2", stroke: colors.accent.secondary }
-                                    }}
-                                    bezier
-                                    style={{ marginVertical: 8, borderRadius: 16 }}
-                                />
-                            ) : (
-                                <View style={styles.emptyChart}>
-                                    <Ionicons name="nutrition" size={48} color={colors.text.disabled} />
-                                    <Text style={styles.emptyText}>Log food to see calorie trends</Text>
-                                </View>
-                            )}
-
-                            <Text style={[styles.chartTitle, { marginTop: 24 }]}>Protein Intake (g)</Text>
-                            {nutritionCharts?.protein ? (
-                                <LineChart
-                                    data={nutritionCharts.protein}
-                                    width={SCREEN_WIDTH - 40}
-                                    height={180}
-                                    chartConfig={{
-                                        backgroundColor: colors.background.primary,
-                                        backgroundGradientFrom: colors.background.card,
-                                        backgroundGradientTo: colors.background.card,
-                                        decimalPlaces: 1,
-                                        color: (opacity = 1) => `rgba(99, 102, 241, ${opacity})`,
-                                        labelColor: (opacity = 1) => colors.text.tertiary,
-                                        style: { borderRadius: 16 },
-                                        propsForDots: { r: "4", strokeWidth: "2", stroke: "#6366f1" }
-                                    }}
-                                    bezier
-                                    style={{ marginVertical: 8, borderRadius: 16 }}
-                                />
-                            ) : (
-                                <View style={styles.emptyChart}>
-                                    <Ionicons name="water" size={48} color={colors.text.disabled} />
-                                    <Text style={styles.emptyText}>Log protein to see trends</Text>
-                                </View>
-                            )}
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Protein intake (g)</Text>
+                                {hasProtein
+                                    ? renderChart(nutritionCharts.protein, 1, 180)
+                                    : renderChartEmpty('water', 'Log protein to see trends')}
+                            </View>
                         </>
                     )}
 
                     {subViewMode === 'body' && (
                         <>
-                            <View style={styles.sectionHeader}>
-                                <Ionicons name="speedometer" size={20} color={colors.accent.success} />
-                                <Text style={styles.sectionTitle}>Body Trends</Text>
+                            <View style={styles.statsGrid}>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Weight</Text>
+                                    <Text style={styles.miniStatValue}>
+                                        {stats.currentWeight > 0 ? stats.currentWeight : '–'}
+                                        {stats.currentWeight > 0 && <Text style={styles.miniStatUnit}> kg</Text>}
+                                    </Text>
+                                </View>
+                                <View style={styles.miniStatCard}>
+                                    <Text style={styles.miniStatLabel}>Trend</Text>
+                                    <Text style={[styles.miniStatValue, { color: weightChange > 0 ? colors.tint.orangeText : colors.tint.accentText }]}>
+                                        {weightChange > 0 ? '+' : ''}{stats.weightChange}
+                                        <Text style={styles.miniStatUnit}> kg</Text>
+                                    </Text>
+                                </View>
                             </View>
 
-                            {stats && (
-                                <View style={styles.statsGrid}>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.success + '20' }]}>
-                                        <Text style={[styles.miniStatValue, { color: colors.accent.success }]}>{stats.currentWeight}kg</Text>
-                                        <Text style={styles.miniStatLabel}>Weight</Text>
-                                    </View>
-                                    <View style={[styles.miniStatCard, { backgroundColor: colors.background.card, borderColor: colors.accent.success + '20' }]}>
-                                        <Text style={[styles.miniStatValue, { color: parseFloat(stats.weightChange) > 0 ? colors.accent.warning : colors.accent.success }]}>
-                                            {parseFloat(stats.weightChange) > 0 ? '+' : ''}{stats.weightChange}
-                                        </Text>
-                                        <Text style={styles.miniStatLabel}>Trend</Text>
-                                    </View>
-                                </View>
-                            )}
-
-                            <Text style={styles.chartTitle}>Weight Performance (kg)</Text>
-                            {bodyCharts.hasValidData ? (
-                                <LineChart
-                                    data={bodyCharts.weight}
-                                    width={SCREEN_WIDTH - 40}
-                                    height={200}
-                                    chartConfig={{
-                                        backgroundColor: colors.background.primary,
-                                        backgroundGradientFrom: colors.background.card,
-                                        backgroundGradientTo: colors.background.card,
-                                        decimalPlaces: 1,
-                                        color: (opacity = 1) => `rgba(16, 185, 129, ${opacity})`,
-                                        labelColor: (opacity = 1) => colors.text.tertiary,
-                                        style: { borderRadius: 16 },
-                                        propsForDots: { r: "4", strokeWidth: "2", stroke: colors.accent.success }
-                                    }}
-                                    bezier
-                                    style={{ marginVertical: 8, borderRadius: 16 }}
-                                />
-                            ) : (
-                                <View style={styles.emptyChart}>
-                                    <Ionicons name="pulse" size={48} color={colors.text.disabled} />
-                                    <Text style={styles.emptyText}>Log your weight to see progress charts</Text>
-                                </View>
-                            )}
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Body weight (kg)</Text>
+                                {bodyCharts.hasValidData
+                                    ? renderChart(bodyCharts.weight, 1)
+                                    : renderChartEmpty('pulse', 'Log your weight to see progress charts')}
+                            </View>
                         </>
                     )}
                 </ScrollView>
@@ -862,69 +790,94 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
     header: {
         paddingHorizontal: spacing.xl,
         paddingTop: contentTop,
-        paddingBottom: spacing.lg,
+        paddingBottom: 14,
         backgroundColor: colors.background.primary,
     },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 44,
+        marginBottom: 12,
+    },
     headerTitle: {
-        fontSize: 28,
-        fontWeight: '800',
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
         color: colors.text.primary,
     },
     levelBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(245, 158, 11, 0.1)',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
-        gap: 4,
-        borderWidth: 1,
-        borderColor: 'rgba(245, 158, 11, 0.2)',
+        minHeight: 44,
+        paddingHorizontal: 14,
+        borderRadius: borderRadius.full,
+        gap: 6,
+        backgroundColor: colors.tint.orangeBg,
     },
     levelText: {
-        color: '#F59E0B',
-        fontSize: 12,
-        fontWeight: '800',
+        color: colors.tint.orangeText,
+        fontSize: 13,
+        fontWeight: '700',
     },
     toggleContainer: {
         flexDirection: 'row',
         padding: 4,
-        borderRadius: 12,
-        gap: 4,
+        borderRadius: 16,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     toggleBtn: {
         flex: 1,
-        paddingVertical: 10,
+        minHeight: 44,
         alignItems: 'center',
-        borderRadius: 8,
+        justifyContent: 'center',
+        borderRadius: 12,
+    },
+    toggleBtnActive: {
+        backgroundColor: colors.background.elevated,
     },
     toggleText: {
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '500',
         color: colors.text.tertiary,
     },
+    toggleTextActive: {
+        fontWeight: '600',
+        color: colors.tint.accentText,
+    },
+    mapContent: {
+        paddingHorizontal: spacing.xl,
+        paddingBottom: 120,
+    },
     listContent: {
-        padding: spacing.xl,
+        paddingHorizontal: spacing.xl,
         paddingBottom: 100,
     },
     workoutCard: {
         backgroundColor: colors.background.card,
-        borderRadius: borderRadius.lg,
-        padding: 16,
-        marginBottom: 16,
         borderWidth: 1,
-        borderColor: colors.border.secondary,
-        ...shadows.sm,
+        borderColor: colors.border.primary,
+        borderRadius: 24,
+        padding: 16,
+        marginBottom: 12,
     },
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: 10,
+    },
+    deleteBtn: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     workoutName: {
+        fontFamily: fonts.heading,
         fontSize: 18,
-        fontWeight: '700',
         color: colors.text.primary,
     },
     workoutDate: {
@@ -934,16 +887,18 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
     },
     statsRow: {
         flexDirection: 'row',
-        gap: 16,
+        flexWrap: 'wrap',
+        gap: 8,
         marginBottom: 12,
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border.secondary,
     },
     statItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: 5,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.background.elevated,
     },
     statText: {
         fontSize: 13,
@@ -957,7 +912,6 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
     exercisesText: {
         fontSize: 12,
         color: colors.text.tertiary,
-        fontStyle: 'italic',
     },
     prStrip: {
         flexDirection: 'row',
@@ -972,21 +926,22 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
         maxWidth: '100%',
         paddingHorizontal: 10,
         paddingVertical: 6,
-        borderRadius: 14,
-        backgroundColor: colors.accent.warning + '15',
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.tint.purpleBg,
     },
     prPillText: {
         flexShrink: 1,
-        color: colors.accent.warning,
-        fontSize: 11,
-        fontWeight: '800',
+        color: colors.tint.purpleText,
+        fontSize: 12,
+        fontWeight: '600',
     },
     exerciseSummaryBlock: {
         gap: 8,
         marginBottom: 12,
-        paddingBottom: 12,
+        paddingVertical: 12,
+        borderTopWidth: 1,
         borderBottomWidth: 1,
-        borderBottomColor: colors.border.secondary,
+        borderColor: colors.border.primary,
     },
     exerciseSummaryRow: {
         flexDirection: 'row',
@@ -998,332 +953,274 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
         flex: 1,
         color: colors.text.primary,
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     exerciseSummaryMeta: {
         color: colors.text.tertiary,
         fontSize: 11,
-        fontWeight: '600',
     },
     emptyState: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 80,
+        padding: 24,
+        borderRadius: 26,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+    },
+    emptyIcon: {
+        width: 56,
+        height: 56,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.tint.accentBg,
+        marginBottom: 12,
+    },
+    emptyTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 18,
+        color: colors.text.primary,
     },
     emptyText: {
         fontSize: 14,
         color: colors.text.tertiary,
         textAlign: 'center',
-        marginTop: 10,
+        marginTop: 8,
     },
     startBtn: {
         backgroundColor: colors.accent.primary,
+        height: 48,
         paddingHorizontal: 24,
-        paddingVertical: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: borderRadius.full,
         marginTop: 20,
     },
     startBtnText: {
         color: colors.text.inverse,
-        fontWeight: 'bold',
+        fontWeight: '700',
         fontSize: 15,
     },
     insightsContent: {
-        padding: spacing.xl,
+        paddingHorizontal: spacing.xl,
         paddingBottom: 100,
+        gap: 12,
+    },
+    card: {
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
+        borderRadius: 26,
+        padding: 16,
+    },
+    cardTitle: {
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        color: colors.text.primary,
+    },
+    cardSub: {
+        fontSize: 12,
+        color: colors.text.tertiary,
+        marginTop: 2,
+    },
+    heroLabel: {
+        fontSize: 13,
+        color: colors.text.tertiary,
+    },
+    heroValue: {
+        fontFamily: fonts.heading,
+        fontSize: 36,
+        lineHeight: 42,
+        color: colors.text.primary,
+    },
+    heroUnit: {
+        fontFamily: fonts.headingMedium,
+        fontSize: 16,
+        color: colors.text.tertiary,
+    },
+    chart: {
+        marginTop: 14,
+    },
+    chartEmpty: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 28,
+    },
+    emptyChart: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 28,
+        borderRadius: 26,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     statsGrid: {
         flexDirection: 'row',
-        gap: 12,
-        marginBottom: 32,
-        flexWrap: 'wrap',
+        gap: 10,
     },
     miniStatCard: {
         flex: 1,
-        minWidth: '46%',
-        padding: 16,
-        borderRadius: 16,
-        alignItems: 'center',
+        backgroundColor: colors.background.card,
         borderWidth: 1,
         borderColor: colors.border.primary,
-    },
-    miniStatValue: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: colors.text.primary,
+        borderRadius: 22,
+        padding: 14,
     },
     miniStatLabel: {
-        fontSize: 11,
-        color: colors.text.tertiary,
-        fontWeight: '600',
-        marginTop: 4,
-    },
-    chartTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: colors.text.primary,
-        marginBottom: 12,
-        paddingLeft: 4,
-    },
-    sectionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        marginBottom: 16,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: colors.text.primary,
-    },
-    recordsGrid: {
-        flexDirection: 'row',
-        gap: 12,
-        marginBottom: 20,
-    },
-    recordCard: {
-        flex: 1,
-        backgroundColor: colors.background.card,
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    recordLabel: {
-        color: colors.text.tertiary,
-        fontSize: 11,
-        fontWeight: '800',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        marginBottom: 8,
-    },
-    recordValue: {
-        color: colors.text.primary,
-        fontSize: 22,
-        fontWeight: '900',
-    },
-    recordMeta: {
-        color: colors.text.secondary,
         fontSize: 12,
-        marginTop: 4,
-        fontWeight: '600',
+        color: colors.text.tertiary,
     },
-    prList: {
-        gap: 10,
-        marginBottom: 28,
+    miniStatValue: {
+        fontFamily: fonts.heading,
+        fontSize: 24,
+        color: colors.text.primary,
+        marginTop: 2,
     },
-    prRow: {
+    miniStatUnit: {
+        fontFamily: fonts.headingMedium,
+        fontSize: 13,
+        color: colors.text.tertiary,
+    },
+    listRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: colors.background.card,
-        borderRadius: 14,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: colors.border.secondary,
+        marginTop: 14,
     },
     prIcon: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+        width: 42,
+        height: 42,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.accent.warning + '15',
+        backgroundColor: colors.tint.purpleBg,
     },
-    prTitle: {
+    rowTitle: {
         color: colors.text.primary,
-        fontSize: 14,
-        fontWeight: '800',
+        fontSize: 15,
+        fontWeight: '600',
     },
-    prSubtitle: {
+    rowSub: {
         color: colors.text.tertiary,
         fontSize: 12,
         marginTop: 2,
-        fontWeight: '600',
-    },
-    exerciseLeaderboard: {
-        marginBottom: 28,
-        backgroundColor: colors.background.card,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: colors.border.secondary,
-        overflow: 'hidden',
-    },
-    leaderboardRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        padding: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border.secondary,
-    },
-    leaderboardName: {
-        color: colors.text.primary,
-        fontSize: 14,
-        fontWeight: '800',
-    },
-    leaderboardMeta: {
-        color: colors.text.tertiary,
-        fontSize: 12,
-        marginTop: 2,
-        fontWeight: '600',
     },
     leaderboardValue: {
-        color: colors.accent.primary,
-        fontSize: 13,
-        fontWeight: '900',
+        fontFamily: fonts.heading,
+        color: colors.tint.accentText,
+        fontSize: 15,
     },
     subToggleContainer: {
         flexDirection: 'row',
-        backgroundColor: colors.background.elevated,
-        padding: 4,
-        borderRadius: 14,
-        marginBottom: 24,
-        gap: 6,
+        gap: 8,
     },
     subToggleBtn: {
-        flex: 1,
+        flexGrow: 1,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
-        paddingVertical: 10,
-        borderRadius: 10,
+        gap: 5,
+        paddingHorizontal: 8,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.background.card,
         borderWidth: 1,
-        borderColor: 'transparent',
+        borderColor: colors.border.primary,
     },
     subToggleText: {
         fontSize: 13,
-        fontWeight: '700',
-        color: colors.text.tertiary,
+        fontWeight: '600',
+        color: colors.text.secondary,
     },
-    emptyChart: {
-        height: 200,
-        backgroundColor: colors.background.card,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderStyle: 'dashed',
-        borderColor: colors.border.primary,
-        marginVertical: 8,
+    chipActive: {
+        backgroundColor: colors.accent.primary,
+        borderColor: colors.accent.primary,
     },
-    levelCard: {
-        padding: spacing.lg,
-        borderRadius: 24,
-        marginTop: spacing.md,
-        marginBottom: spacing.xl,
-        borderWidth: 1,
-        borderColor: 'rgba(245, 158, 11, 0.1)',
-        ...shadows.sm,
+    chipTextActive: {
+        color: colors.text.inverse,
     },
     levelCardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        marginBottom: 16,
+        marginBottom: 14,
     },
     levelIconContainer: {
         width: 44,
         height: 44,
         borderRadius: 14,
-        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+        backgroundColor: colors.tint.orangeBg,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    levelCardTitle: {
-        fontSize: 18,
-        fontWeight: '900',
-    },
-    levelCardSub: {
-        fontSize: 12,
-        fontWeight: '600',
-        marginTop: 2,
-    },
     xpPercentage: {
-        fontSize: 16,
-        fontWeight: '900',
+        fontFamily: fonts.heading,
+        fontSize: 17,
+        color: colors.tint.accentText,
     },
     xpTrack: {
-        height: 10,
-        borderRadius: 5,
+        height: 8,
+        borderRadius: 4,
         overflow: 'hidden',
+        backgroundColor: colors.background.elevated,
     },
     xpFill: {
         height: '100%',
-        borderRadius: 5,
+        borderRadius: 4,
+        backgroundColor: colors.accent.primary,
     },
     visualizerTabBar: {
         flexDirection: 'row',
-        borderRadius: 16,
-        padding: 4,
-        gap: 4,
-        borderWidth: 1,
-        backgroundColor: colors.background.elevated,
-        borderColor: colors.border.secondary,
-        marginBottom: 20,
+        gap: 6,
+        marginBottom: 14,
     },
     visualizerTabItem: {
-        flex: 1,
+        flexGrow: 1,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 10,
-        borderRadius: 12,
-        gap: 6,
+        gap: 5,
+        paddingHorizontal: 8,
+        borderRadius: borderRadius.full,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     visualizerTabLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    legendContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        paddingBottom: 10,
-        gap: 15,
-        marginTop: 10,
-    },
-    legendItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    legendDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-    },
-    legendText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#94a3b8',
+        flexShrink: 1,
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.text.secondary,
     },
     quickStatsRow: {
         flexDirection: 'row',
         gap: 12,
-        marginTop: 16,
+        marginTop: 12,
     },
     quickStatCard: {
         flex: 1,
-        padding: 16,
-        borderRadius: 20,
+        padding: 14,
+        borderRadius: 22,
         borderWidth: 1,
+        backgroundColor: colors.background.card,
+        borderColor: colors.border.primary,
     },
     quickStatValue: {
-        fontSize: 20,
-        fontWeight: '900',
+        fontFamily: fonts.heading,
+        fontSize: 24,
+        color: colors.text.primary,
+        marginTop: 2,
     },
     quickStatUnit: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontFamily: fonts.headingMedium,
+        fontSize: 13,
+        color: colors.text.tertiary,
     },
     quickStatLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        marginTop: 4,
+        fontSize: 12,
+        color: colors.text.tertiary,
     },
 });

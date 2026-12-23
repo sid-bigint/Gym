@@ -411,6 +411,16 @@ export async function initDatabase() {
             );
         `);
 
+    // Saved meals: number of servings a recipe makes
+    try {
+      const smInfo = await db.getAllAsync<any>("PRAGMA table_info(saved_meals)");
+      if (smInfo.length > 0 && !smInfo.some((col: any) => col.name === 'servings')) {
+        await db.execAsync("ALTER TABLE saved_meals ADD COLUMN servings REAL DEFAULT 1");
+      }
+    } catch (e) {
+      console.warn("saved_meals servings migration failed:", e);
+    }
+
     // --- MEAL SESSION MIGRATION ---
     try {
       const nlInfo = await db.getAllAsync<any>("PRAGMA table_info(nutrition_logs)");

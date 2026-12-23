@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, Alert } fro
 import { useTheme } from '../store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './Button';
-import { spacing, borderRadius } from '../constants/theme';
+import { fonts, spacing, borderRadius, modalTopPadding } from '../constants/theme';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { KeyboardAwareScreen } from './KeyboardAwareScreen';
 
@@ -62,33 +62,40 @@ export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerc
                 style={[styles.container, { backgroundColor: colors.background.primary }]}
                 contentContainerStyle={styles.content}
                 footer={
-                    <View style={[styles.footer, { borderTopColor: colors.border.primary, backgroundColor: colors.background.primary }]}>
+                    <View style={[styles.footer, { borderTopColor: colors.border.primary, backgroundColor: colors.tabBar }]}>
                         <Button
-                            title={isLoading ? "Creating..." : "Create Exercise"}
+                            title={isLoading ? "Creating..." : "Create exercise"}
                             onPress={handleCreate}
                             disabled={isLoading}
+                            style={styles.createButton}
+                            textStyle={styles.createButtonText}
                         />
                     </View>
                 }
             >
-                <View style={[styles.header, { borderBottomColor: colors.border.secondary }]}>
-                    <Text style={[styles.title, { color: colors.text.primary }]}>Create Exercise</Text>
-                    <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                        <Ionicons name="close" size={24} color={colors.text.secondary} />
+                <View style={styles.header}>
+                    <Text style={[styles.title, { color: colors.text.primary }]}>Create exercise</Text>
+                    <TouchableOpacity
+                        onPress={onClose}
+                        style={[styles.closeBtn, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                    >
+                        <Ionicons name="close" size={22} color={colors.text.primary} />
                     </TouchableOpacity>
                 </View>
 
                 {/* Name Input */}
                 <View style={styles.formGroup}>
-                    <Text style={[styles.label, { color: colors.text.secondary }]}>Exercise Name</Text>
+                    <Text style={[styles.label, { color: colors.text.secondary }]}>Exercise name</Text>
                     <TextInput
                         style={[styles.input, {
-                            backgroundColor: colors.background.elevated,
+                            backgroundColor: colors.background.card,
                             color: colors.text.primary,
                             borderColor: colors.border.primary
                         }]}
                         placeholder="e.g. Incline Bench Press"
-                        placeholderTextColor={colors.text.disabled}
+                        placeholderTextColor={colors.text.tertiary}
                         value={name}
                         onChangeText={setName}
                         autoFocus
@@ -97,21 +104,21 @@ export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerc
 
                 {/* Muscle Group Selector */}
                 <View style={styles.formGroup}>
-                    <Text style={[styles.label, { color: colors.text.secondary }]}>Muscle Group</Text>
+                    <Text style={[styles.label, { color: colors.text.secondary }]}>Muscle group</Text>
                     <View style={styles.chipContainer}>
                         {MUSCLE_GROUPS.map(mg => (
                             <TouchableOpacity
                                 key={mg}
                                 style={[
                                     styles.chip,
-                                    { borderColor: colors.border.primary },
+                                    { backgroundColor: colors.background.card, borderColor: colors.border.primary },
                                     muscleGroup === mg && { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary }
                                 ]}
                                 onPress={() => setMuscleGroup(mg)}
                             >
                                 <Text style={[
                                     styles.chipText,
-                                    { color: muscleGroup === mg ? 'white' : colors.text.primary }
+                                    { color: muscleGroup === mg ? colors.text.inverse : colors.text.secondary }
                                 ]}>{mg}</Text>
                             </TouchableOpacity>
                         ))}
@@ -120,21 +127,21 @@ export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerc
 
                 {/* Type Selector */}
                 <View style={styles.formGroup}>
-                    <Text style={[styles.label, { color: colors.text.secondary }]}>Exercise Type</Text>
+                    <Text style={[styles.label, { color: colors.text.secondary }]}>Equipment</Text>
                     <View style={styles.chipContainer}>
                         {EXERCISE_TYPES.map(t => (
                             <TouchableOpacity
                                 key={t}
                                 style={[
                                     styles.chip,
-                                    { borderColor: colors.border.primary },
-                                    type === t && { backgroundColor: colors.accent.secondary, borderColor: colors.accent.secondary }
+                                    { backgroundColor: colors.background.card, borderColor: colors.border.primary },
+                                    type === t && { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary }
                                 ]}
                                 onPress={() => setType(t)}
                             >
                                 <Text style={[
                                     styles.chipText,
-                                    { color: type === t ? 'white' : colors.text.primary }
+                                    { color: type === t ? colors.text.inverse : colors.text.secondary }
                                 ]}>{t}</Text>
                             </TouchableOpacity>
                         ))}
@@ -153,45 +160,51 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: spacing.lg,
-        borderBottomWidth: 1,
+        marginBottom: spacing.xxl,
     },
     title: {
-        fontSize: 20,
-        fontWeight: '700',
+        flex: 1,
+        fontFamily: fonts.heading,
+        fontSize: 26,
+        lineHeight: 32,
     },
     closeBtn: {
-        padding: 4,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     content: {
-        padding: spacing.lg,
+        padding: spacing.xl,
+        paddingTop: modalTopPadding,
     },
     formGroup: {
-        marginBottom: spacing.xl,
+        marginBottom: spacing.xxl,
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        marginBottom: 8,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        marginBottom: 10,
     },
     input: {
-        height: 50,
-        borderRadius: borderRadius.md,
-        paddingHorizontal: spacing.md,
+        height: 52,
+        borderRadius: 18,
+        paddingHorizontal: spacing.lg,
         fontSize: 16,
         borderWidth: 1,
     },
     chipContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        gap: spacing.sm,
     },
     chip: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 20,
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 18,
+        borderRadius: borderRadius.full,
         borderWidth: 1,
     },
     chipText: {
@@ -199,8 +212,20 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     footer: {
-        padding: spacing.xl,
+        paddingHorizontal: spacing.xl,
+        paddingTop: spacing.md,
         paddingBottom: spacing.xxl, // Safe area
         borderTopWidth: 1,
+    },
+    createButton: {
+        minHeight: 54,
+        paddingVertical: 0,
+        borderRadius: borderRadius.full,
+        shadowOpacity: 0,
+        elevation: 0,
+    },
+    createButtonText: {
+        fontSize: 16,
+        letterSpacing: 0,
     },
 });

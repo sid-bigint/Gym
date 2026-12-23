@@ -63,7 +63,7 @@ export const TourHighlightWrapper: React.FC<TourHighlightWrapperProps> = ({
             {
               backgroundColor: colors.accent.primary,
               borderRadius: borderRadius,
-              opacity: pulseAnim.interpolate({ inputRange: [0.95, 1.05], outputRange: [0.15, 0.35] }),
+              opacity: pulseAnim.interpolate({ inputRange: [0.95, 1.05], outputRange: [0.1, 0.25] }),
               transform: [{ scale: pulseAnim.interpolate({ inputRange: [0.95, 1.05], outputRange: [1, 1.1] }) }],
             },
           ]}
@@ -76,10 +76,10 @@ export const TourHighlightWrapper: React.FC<TourHighlightWrapperProps> = ({
           style={[
             styles.glowBorder,
             {
-              borderColor: colors.accent.primary,
+              // Not the accent: the Home hero card is accent-filled and would hide the ring.
+              borderColor: colors.text.primary,
               borderRadius: borderRadius,
               opacity: borderOpacity,
-              shadowColor: colors.accent.primary,
             },
           ]}
           pointerEvents="none"
@@ -100,9 +100,6 @@ const styles = StyleSheet.create({
   glowBorder: {
     ...StyleSheet.absoluteFillObject,
     borderWidth: 2,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 15,
     backgroundColor: 'transparent',
     pointerEvents: 'none',
   },

@@ -2,15 +2,15 @@ import { MuscleRecoveryTracker, RecoveryData } from '@/components/MuscleRecovery
 import { MuscleVisualizer } from '@/components/MuscleVisualizer';
 import { MuscleProgressChart, WeeklyMuscleHeatmap } from '@/components/MuscleVisualizerCard';
 import MuscleRepository from '@/repositories/MuscleRepository';
-import { useAuthStore } from '@/store/useAuthStore';
+import { fonts } from '@/constants/theme';
 import { useUserStore } from '@/store/useUserStore';
-import useMuscleStore, { MuscleData, MuscleGroup } from '@/store/useMuscleStore';
+import useMuscleStore, { MuscleGroup } from '@/store/useMuscleStore';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { useTheme } from '@/store/useTheme';
 import { getMuscleGroupsForExercise } from '@/services/muscleCalculationService';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { format } from 'date-fns';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     ActivityIndicator,
@@ -22,11 +22,11 @@ import {
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
 const MuscleVisualizerScreen: React.FC = () => {
     const insets = useSafeAreaInsets();
     const { colors } = useTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
     const { user } = useUserStore();
     const userId = user?.id;
     const storeMuscleData = useMuscleStore(state => state.muscleData);
@@ -131,27 +131,6 @@ const MuscleVisualizerScreen: React.FC = () => {
         }
     }, [userId, loadMuscleData]);
 
-    const renderLegend = () => (
-        <View style={styles.legendContainer}>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#8b5cf6' }]} />
-                <Text style={styles.legendText}>Growth (New PR)</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#2563eb' }]} />
-                <Text style={styles.legendText}>Maintenance</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
-                <Text style={styles.legendText}>Stalled (No PR)</Text>
-            </View>
-            <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#f87171' }]} />
-                <Text style={styles.legendText}>Sore/Fatigued</Text>
-            </View>
-        </View>
-    );
-
     const renderTabContent = () => {
         switch (activeTab) {
             case 'visualizer':
@@ -161,21 +140,20 @@ const MuscleVisualizerScreen: React.FC = () => {
                             muscleData={mergedMuscleData} 
                             onMuscleSelect={setSelectedMuscle}
                         />
-                        {renderLegend()}
                         {selectedMuscle && mergedMuscleData.has(selectedMuscle) && (
                             <View style={styles.quickStatsRow}>
-                                <View style={[styles.quickStatCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                                    <Text style={[styles.quickStatValue, { color: colors.text.primary }]}>
+                                <View style={styles.quickStatCard}>
+                                    <Text style={styles.quickStatLabel}>Today's volume</Text>
+                                    <Text style={styles.quickStatValue}>
                                         {mergedMuscleData.get(selectedMuscle)?.volume.toFixed(0)}
-                                        <Text style={[styles.quickStatUnit, { color: colors.text.tertiary }]}> kg</Text>
+                                        <Text style={styles.quickStatUnit}> kg</Text>
                                     </Text>
-                                    <Text style={[styles.quickStatLabel, { color: colors.text.tertiary }]}>Today's Volume</Text>
                                 </View>
-                                <View style={[styles.quickStatCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                                    <Text style={[styles.quickStatValue, { color: colors.text.primary }]}>
+                                <View style={styles.quickStatCard}>
+                                    <Text style={styles.quickStatLabel}>Sets</Text>
+                                    <Text style={styles.quickStatValue}>
                                         {mergedMuscleData.get(selectedMuscle)?.setCount}
                                     </Text>
-                                    <Text style={[styles.quickStatLabel, { color: colors.text.tertiary }]}>Sets</Text>
                                 </View>
                             </View>
                         )}
@@ -192,10 +170,17 @@ const MuscleVisualizerScreen: React.FC = () => {
                     </View>
                 );
             case 'analytics':
+                if (!Array.from(storeWeeklyData.values()).some(volumes => volumes.some(v => v > 0))) {
+                    return (
+                        <View style={styles.emptyCard}>
+                            <MaterialCommunityIcons name="chart-box-outline" size={36} color={colors.text.tertiary} />
+                            <Text style={styles.emptyText}>No muscle data this week. Log a workout to fill this in.</Text>
+                        </View>
+                    );
+                }
                 return (
                     <View style={styles.tabContent}>
                         <WeeklyMuscleHeatmap weeklyData={storeWeeklyData} />
-                        <View style={{ height: 20 }} />
                         <MuscleProgressChart 
                             muscleData={new Map(Array.from(storeWeeklyData.entries()).map(([mg, volumes]) => {
                                 const vol = volumes.reduce((a, b) => a + b, 0);
@@ -222,16 +207,16 @@ const MuscleVisualizerScreen: React.FC = () => {
     };
 
     return (
-        <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background.primary }]}>
+        <View style={[styles.container, { paddingTop: insets.top }]}>
             <View style={styles.header}>
                 <View>
-                    <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Muscle Intelligence</Text>
-                    <Text style={[styles.headerSubtitle, { color: colors.text.tertiary }]}>Real-time anatomical tracking</Text>
+                    <Text style={styles.headerTitle}>Body map</Text>
+                    <Text style={styles.headerSubtitle}>Muscle activity and recovery</Text>
                 </View>
                 {loading && <ActivityIndicator size="small" color={colors.accent.primary} />}
             </View>
 
-            <View style={[styles.tabBar, { backgroundColor: colors.background.elevated, borderColor: colors.border.secondary }]}>
+            <View style={styles.tabBar}>
                 {[
                     { id: 'visualizer', label: 'Visualization', icon: 'human' },
                     { id: 'recovery', label: 'Recovery', icon: 'shield-check' },
@@ -242,18 +227,18 @@ const MuscleVisualizerScreen: React.FC = () => {
                         onPress={() => setActiveTab(tab.id as any)}
                         style={[
                             styles.tabItem,
-                            activeTab === tab.id && { backgroundColor: colors.accent.primary }
+                            activeTab === tab.id && styles.tabItemActive
                         ]}
                     >
                         <MaterialCommunityIcons 
                             name={tab.icon as any} 
-                            size={18} 
-                            color={activeTab === tab.id ? '#fff' : colors.text.tertiary} 
+                            size={16} 
+                            color={activeTab === tab.id ? colors.tint.accentText : colors.text.tertiary} 
                         />
                         <Text style={[
                             styles.tabLabel,
-                            { color: activeTab === tab.id ? '#fff' : colors.text.tertiary }
-                        ]}>
+                            activeTab === tab.id && styles.tabLabelActive
+                        ]} numberOfLines={1}>
                             {tab.label}
                         </Text>
                     </Pressable>
@@ -271,107 +256,114 @@ const MuscleVisualizerScreen: React.FC = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any) => StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: colors.background.primary,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 20,
-        paddingVertical: 15,
+        paddingTop: 12,
+        paddingBottom: 14,
     },
     headerTitle: {
-        fontSize: 24,
-        fontWeight: '900',
-        letterSpacing: -0.5,
+        fontFamily: fonts.heading,
+        fontSize: 30,
+        lineHeight: 36,
+        color: colors.text.primary,
     },
     headerSubtitle: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 13,
         marginTop: 2,
+        color: colors.text.tertiary,
     },
     tabBar: {
         flexDirection: 'row',
         marginHorizontal: 20,
         borderRadius: 16,
         padding: 4,
-        gap: 4,
+        backgroundColor: colors.background.card,
         borderWidth: 1,
+        borderColor: colors.border.primary,
     },
     tabItem: {
-        flex: 1,
+        flexGrow: 1,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 10,
+        paddingHorizontal: 6,
         borderRadius: 12,
-        gap: 6,
+        gap: 5,
+    },
+    tabItemActive: {
+        backgroundColor: colors.background.elevated,
     },
     tabLabel: {
-        fontSize: 11,
-        fontWeight: '700',
+        flexShrink: 1,
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.text.tertiary,
+    },
+    tabLabelActive: {
+        color: colors.tint.accentText,
     },
     mainScroll: {
         flex: 1,
     },
     scrollContent: {
         padding: 20,
+        paddingTop: 14,
         paddingBottom: 40,
     },
     tabContent: {
         flex: 1,
     },
-    legendContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        paddingBottom: 10,
-        gap: 15,
-        marginTop: 10,
-    },
-    legendItem: {
-        flexDirection: 'row',
+    emptyCard: {
         alignItems: 'center',
-        gap: 6,
+        justifyContent: 'center',
+        padding: 28,
+        borderRadius: 26,
+        backgroundColor: colors.background.card,
+        borderWidth: 1,
+        borderColor: colors.border.primary,
     },
-    legendDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-    },
-    legendText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#94a3b8',
+    emptyText: {
+        fontSize: 14,
+        color: colors.text.tertiary,
+        textAlign: 'center',
+        marginTop: 8,
     },
     quickStatsRow: {
         flexDirection: 'row',
         gap: 12,
-        marginTop: 16,
+        marginTop: 12,
     },
     quickStatCard: {
         flex: 1,
-        padding: 16,
-        borderRadius: 20,
+        padding: 14,
+        borderRadius: 22,
         borderWidth: 1,
+        backgroundColor: colors.background.card,
+        borderColor: colors.border.primary,
     },
     quickStatValue: {
-        fontSize: 20,
-        fontWeight: '900',
+        fontFamily: fonts.heading,
+        fontSize: 24,
+        color: colors.text.primary,
+        marginTop: 2,
     },
     quickStatUnit: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontFamily: fonts.headingMedium,
+        fontSize: 13,
+        color: colors.text.tertiary,
     },
     quickStatLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        marginTop: 4,
+        fontSize: 12,
+        color: colors.text.tertiary,
     },
 });
 

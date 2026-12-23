@@ -1,29 +1,33 @@
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dimensions, Image, Linking, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { CalorieCalculator } from '../../src/components/CalorieCalculator';
-import { accentColors, shadows, spacing, ThemeType } from '../../src/constants/theme';
-import { BADGES } from '../../src/constants/badges';
+import { accentColors, borderRadius, fonts, getThemeColors, spacing, ThemeType } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useHealthConnectStore } from '../../src/store/useHealthConnectStore';
 import { useNotesStore } from '../../src/store/useNotesStore';
 import { useProgressStore } from '../../src/store/useProgressStore';
 import { useScreenPadding } from '../../src/store/useScreenPadding';
+import { CloudSyncService } from '../../src/services/cloudSyncService';
+import { useSyncStore } from '../../src/store/useSyncStore';
 import { useTheme } from '../../src/store/useTheme';
 import { useUserStore } from '../../src/store/useUserStore';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
-import { useNutritionStore } from '../../src/store/useNutritionStore';
 import { subDays, startOfDay, isWithinInterval } from 'date-fns';
 import { useAlertStore } from '../../src/store/useAlertStore';
 import LevelInfoModal from '../../src/components/dashboard/LevelInfoModal';
 import { DataExportService } from '../../src/services/DataExportService';
 import { useReminderSettings } from '../../src/hooks/useReminderSettings';
 
-const { width } = Dimensions.get('window');
+// Avatar with the level progress ring around it
+const AVATAR_SIZE = 80;
+const RING_WIDTH = 5;
+const RING_RADIUS = (AVATAR_SIZE - RING_WIDTH) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 export default function ProfileScreen() {
     const { user } = useUserStore();
@@ -43,7 +47,8 @@ export default function ProfileScreen() {
         openPermissionsScreen,
         openHealthConnectApp,
     } = useHealthConnectStore();
-    const { mode, setThemeMode, themeType, setThemeType, colors, initTheme } = useTheme();
+    const { colorScheme, setThemeMode, themeType, setThemeType, colors, initTheme } = useTheme();
+    const { isSyncing: isBackingUp, lastSyncedAt: lastBackupAt, hasPendingChanges } = useSyncStore();
     const { enabled: remindersEnabled, toggle: toggleReminders } = useReminderSettings();
     const { contentTop } = useScreenPadding();
 
@@ -154,8 +159,22 @@ export default function ProfileScreen() {
                     text: "Log Out",
                     style: "destructive",
                     onPress: async () => {
-                        await logout();
-                        router.replace('/auth/login');
+                        const leave = async () => {
+                            await logout();
+                            router.replace('/auth/login');
+                        };
+                        if (await CloudSyncService.backupBeforeLogout()) {
+                            await leave();
+                            return;
+                        }
+                        useAlertStore.getState().showAlert(
+                            'Backup not finished',
+                            'Your latest changes are not saved online yet. They stay on this phone if you log out now.',
+                            [
+                                { text: 'Stay', style: 'cancel' },
+                                { text: 'Log out', style: 'destructive', onPress: leave },
+                            ]
+                        );
                     }
                 }
             ]
@@ -249,338 +268,315 @@ export default function ProfileScreen() {
         };
     }, [workoutHistory, last7Days, user]);
 
+    const level = user?.level || 1;
+    const xp = user?.xp || 0;
+    const xpForNextLevel = level * 100;
+    const levelProgress = Math.min(xp / xpForNextLevel, 1);
+    const avatarUri = user?.picture || authUser?.picture;
+    const initial = user?.name?.trim().charAt(0).toUpperCase();
+
+    // Only what the sync store actually knows (it resets when the app restarts).
+    const backupStatus = !authUser || authUser.isAnonymous
+        ? 'Sign in with Google to enable'
+        : isBackingUp
+            ? 'Backing up...'
+            : hasPendingChanges
+                ? 'Changes waiting to back up'
+                : lastBackupAt
+                    ? `Last backup ${format(new Date(lastBackupAt), 'MMM d, h:mm a')}`
+                    : 'No backup yet this session';
+
+    const cardStyle = { backgroundColor: colors.background.card, borderColor: colors.border.primary };
+    const divider = <View style={[styles.divider, { backgroundColor: colors.border.primary }]} />;
+
     return (
+        // The top padding sits outside the scroll view so content never slides under the status bar.
+        <View style={[styles.container, { backgroundColor: colors.background.primary, paddingTop: contentTop }]}>
         <ScrollView
-            style={[styles.container, { backgroundColor: colors.background.primary }]}
+            style={styles.container}
             showsVerticalScrollIndicator={false}
         >
-            {/* Dynamic Status Bar Spacer based on active workout */}
-            <View style={{ height: contentTop }} />
+            <View style={styles.page}>
+                <Text style={[styles.screenTitle, { color: colors.text.primary }]}>Profile</Text>
 
-            {/* Extraordinary RPG-style Character Stat Card */}
-            <View style={styles.profileHeaderWrapper}>
-                <TouchableOpacity 
-                    activeOpacity={0.9} 
-                    onPress={() => setShowLevelInfo(true)}
-                >
-                    <LinearGradient
-                        colors={
-                            mode === 'dark' 
-                                ? [colors.accent.primary + '40', colors.accent.secondary + '20', '#020617'] 
-                                : [colors.accent.primary + '15', colors.accent.secondary + '05', '#ffffff']
-                        }
-                        locations={[0, 0.4, 1]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={[styles.profileHeaderCardCentered, { borderColor: colors.accent.primary + '40', borderWidth: 1.5 }]}
-                    >
-                        {/* Decorative Patterns & Glows */}
-                        <Ionicons name="hardware-chip-outline" size={280} color={colors.accent.primary} style={[styles.bgIconLarge, { opacity: mode === 'dark' ? 0.12 : 0.04 }]} />
-                        <View style={[styles.cardGlowCentered, { backgroundColor: colors.accent.primary, opacity: mode === 'dark' ? 0.4 : 0.15 }]} />
-                        <View style={[styles.cardGlowSecondaryCentered, { backgroundColor: colors.accent.secondary, opacity: mode === 'dark' ? 0.3 : 0.1 }]} />
-
-                        <View style={styles.cardTopSectionCentered}>
-                            <View style={styles.avatarWrapperCentered}>
-                                <LinearGradient
-                                    colors={[colors.accent.primary, colors.accent.secondary]}
-                                    style={styles.avatarGradientRing}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 1 }}
-                                >
-                                    <View style={[styles.avatarContainerCentered, { backgroundColor: colors.background.card }]}>
-                                        {(user?.picture || authUser?.picture) ? (
-                                            <Image source={{ uri: (user?.picture || authUser?.picture) as string }} style={styles.profileAvatarCentered} />
-                                        ) : (
-                                            <View style={[styles.avatarPlaceholderCentered, { backgroundColor: colors.background.elevated }]}>
-                                                <Ionicons name="person" size={40} color={colors.text.tertiary} />
-                                            </View>
-                                        )}
-                                    </View>
-                                </LinearGradient>
-                                <TouchableOpacity 
-                                    style={[styles.editPhotoBtnCentered, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]} 
-                                    onPress={handleAvatarPress}
-                                >
-                                    <Ionicons name="camera" size={14} color={colors.text.primary} />
-                                </TouchableOpacity>
-                            </View>
-
-                            <View style={styles.headerTextSectionCentered}>
-                                <View style={[styles.rankBadgeGoldCentered, { backgroundColor: colors.accent.primary + '15', borderColor: colors.accent.primary + '30' }]}>
-                                    <Ionicons name="shield-checkmark" size={12} color={colors.accent.primary} />
-                                    <Text style={[styles.rankBadgeTextCentered, { color: colors.accent.primary }]}>
-                                        {(user?.level || 1) < 5 ? 'NOVICE ATHLETE' : (user?.level || 1) < 15 ? 'WARRIOR' : 'ELITE TITAN'}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.profileNameMainCentered, { color: colors.text.primary }]}>{user?.name || 'Athlete'}</Text>
-                            </View>
-                            
-                            <View style={[styles.miniStatsRowCentered, { backgroundColor: colors.background.elevated, borderColor: colors.border.secondary }]}>
-                                <View style={styles.miniStatItemCentered}>
-                                    <Text style={[styles.miniStatValueCentered, { color: colors.text.primary }]}>{totalWorkouts}</Text>
-                                    <Text style={[styles.miniStatLabelCentered, { color: colors.text.tertiary }]}>Workouts</Text>
-                                </View>
-                                <View style={[styles.miniStatDivider, { backgroundColor: colors.border.secondary }]} />
-                                <View style={styles.miniStatItemCentered}>
-                                    <Text style={[styles.miniStatValueCentered, { color: colors.text.primary }]}>{user?.xp || 0}</Text>
-                                    <Text style={[styles.miniStatLabelCentered, { color: colors.text.tertiary }]}>Total XP</Text>
-                                </View>
-                                <View style={[styles.miniStatDivider, { backgroundColor: colors.border.secondary }]} />
-                                <View style={styles.miniStatItemCentered}>
-                                    <Text style={[styles.miniStatValueCentered, { color: colors.text.primary }]}>{user?.streakShields || 0}</Text>
-                                    <Text style={[styles.miniStatLabelCentered, { color: colors.text.tertiary }]}>Shields</Text>
-                                </View>
-                            </View>
-                        </View>
-
-                        {/* Enhanced XP Bar */}
-                        <View style={styles.xpProgressSectionCentered}>
-                            <View style={styles.xpLabelRowCentered}>
-                                <Text style={[styles.xpLabelLeftCentered, { color: colors.text.primary }]}>LEVEL <Text style={{color: colors.accent.primary}}>{user?.level || 1}</Text></Text>
-                                <Text style={[styles.xpLabelRightCentered, { color: colors.text.tertiary }]}>{Math.round(Math.min(((user?.xp || 0) / ((user?.level || 1) * 100)) * 100, 100))}% to next</Text>
-                            </View>
-                            <View style={[styles.xpBarContainerNewCentered, { backgroundColor: colors.background.elevated }]}>
-                                <LinearGradient
-                                    colors={[colors.accent.primary, colors.accent.secondary]}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 0 }}
-                                    style={[styles.xpBarFillNewCentered, { width: `${Math.min(((user?.xp || 0) / ((user?.level || 1) * 100)) * 100, 100)}%` }]}
-                                >
-                                    <View style={styles.xpBarShineCentered} />
-                                </LinearGradient>
-                            </View>
-                        </View>
-                    </LinearGradient>
-                </TouchableOpacity>
-
-                <LevelInfoModal 
-                    visible={showLevelInfo} 
-                    onClose={() => setShowLevelInfo(false)} 
-                    user={user} 
-                />
-            </View>
-
-            <View style={styles.content}>
-                {/* Section: Body Stats */}
-                <View style={styles.sectionHeaderNew}>
-                    <Text style={[styles.sectionTitleNew, { color: colors.text.primary }]}>Body Stats</Text>
-                    <TouchableOpacity onPress={() => setShowHistory(true)}>
-                        <Text style={{ color: colors.accent.primary, fontWeight: '700', fontSize: 13 }}>View History</Text>
-                    </TouchableOpacity>
-                </View>
-
-                <View style={[styles.statsRowNew]}>
-                    <View style={[styles.statBox, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                        <View>
-                            <View style={[styles.statIconCircle, { backgroundColor: colors.accent.primary + '15' }]}>
-                                <Ionicons name="scale-outline" size={20} color={colors.accent.primary} />
-                            </View>
-                            <Text style={[styles.statValueNew, { color: colors.text.primary }]}>{latestWeight}</Text>
-                            <Text style={[styles.statLabelNew, { color: colors.text.tertiary }]}>Weight (kg)</Text>
-                        </View>
-                        
-                        {Number(weightChange) !== 0 && (
-                            <View style={[styles.trendBadge, { backgroundColor: Number(weightChange) < 0 ? '#10B98120' : '#EF444420' }]}>
-                                <Text style={[styles.trendText, { color: Number(weightChange) < 0 ? '#10B981' : '#EF4444' }]}>
-                                    {Number(weightChange) > 0 ? '+' : ''}{weightChange}
-                                </Text>
-                            </View>
-                        )}
-                    </View>
-                    <View style={[styles.statBox, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                        <View style={[styles.statIconCircle, { backgroundColor: '#F59E0B15' }]}>
-                            <Ionicons name="calculator-outline" size={20} color="#F59E0B" />
-                        </View>
-                        <Text style={[styles.statValueNew, { color: colors.text.primary }]}>{user?.calorieGoal || '0'}</Text>
-                        <Text style={[styles.statLabelNew, { color: colors.text.tertiary }]}>Target kCal</Text>
-                    </View>
-                </View>
-
-                {/* Section: Daily Targets */}
-                <Text style={[styles.sectionTitleNew, { color: colors.text.primary, marginTop: 24, marginBottom: 14 }]}>Daily Targets</Text>
-                <View style={[styles.targetsList, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}>
-                    <View style={styles.targetItem}>
-                        <View style={styles.targetInfo}>
-                            <View style={[styles.targetDot, { backgroundColor: colors.nutrition.protein }]} />
-                            <Text style={[styles.targetName, { color: colors.text.primary }]}>Protein</Text>
-                        </View>
-                        <Text style={[styles.targetValue, { color: colors.text.primary }]}>{user?.targetProtein || 0}g</Text>
-                    </View>
-                    <View style={styles.dividerNew} />
-                    <View style={styles.targetItem}>
-                        <View style={styles.targetInfo}>
-                            <View style={[styles.targetDot, { backgroundColor: colors.nutrition.carbs }]} />
-                            <Text style={[styles.targetName, { color: colors.text.primary }]}>Carbs</Text>
-                        </View>
-                        <Text style={[styles.targetValue, { color: colors.text.primary }]}>{user?.targetCarbs || 0}g</Text>
-                    </View>
-                    <View style={styles.dividerNew} />
-                    <View style={styles.targetItem}>
-                        <View style={styles.targetInfo}>
-                            <View style={[styles.targetDot, { backgroundColor: colors.nutrition.fats }]} />
-                            <Text style={[styles.targetName, { color: colors.text.primary }]}>Fats</Text>
-                        </View>
-                        <Text style={[styles.targetValue, { color: colors.text.primary }]}>{user?.targetFats || 0}g</Text>
-                    </View>
-                </View>
-
-                {/* Section: Preferences & Tools */}
-                <Text style={[styles.sectionTitleNew, { color: colors.text.primary, marginTop: 24, marginBottom: 14 }]}>Preferences & Tools</Text>
-
-
-
+                {/* Profile card: opens the level details */}
                 <TouchableOpacity
-                    style={[styles.menuItemNew, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}
-                    onPress={() => setShowCalculator(true)}
+                    activeOpacity={0.9}
+                    onPress={() => setShowLevelInfo(true)}
+                    style={[styles.card, styles.profileCard, cardStyle]}
                 >
-                    <View style={[styles.menuIconCircle, { backgroundColor: colors.accent.primary + '15' }]}>
-                        <Ionicons name="calculator" size={20} color={colors.accent.primary} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.menuItemTitle, { color: colors.text.primary }]}>Calorie Calculator</Text>
-                        <Text style={[styles.menuItemSub, { color: colors.text.tertiary }]}>Fine-tune your daily calorie & macro goals</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.text.disabled} />
-                </TouchableOpacity>
-
-                <View style={[styles.menuItemNew, {
-                    backgroundColor: colors.background.card,
-                    borderColor: colors.border.secondary,
-                    paddingVertical: 16,
-                    flexDirection: 'column',
-                    alignItems: 'stretch'
-                }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 14 }}>
-                        <View style={[styles.menuIconCircle, { backgroundColor: colors.accent.primary + '15' }]}>
-                            <Ionicons name="color-palette" size={20} color={colors.accent.primary} />
-                        </View>
-                        <Text style={[styles.menuItemTitle, { color: colors.text.primary, flex: 1 }]}>App Theme</Text>
-                        <View style={styles.themeToggleNew}>
-                            <TouchableOpacity onPress={() => setThemeMode('light')} style={styles.themeToggleBtn}>
-                                <Ionicons name="sunny" size={16} color={mode === 'light' ? colors.accent.primary : colors.text.disabled} />
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => setThemeMode('dark')} style={styles.themeToggleBtn}>
-                                <Ionicons name="moon" size={16} color={mode === 'dark' ? colors.accent.primary : colors.text.disabled} />
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 4 }}>
-                        {(Object.keys(accentColors) as ThemeType[]).map((type) => (
+                    <View style={[styles.profileAccent, { backgroundColor: colors.tint.accentBg }]} />
+                    <View style={styles.profileRow}>
+                        <View style={styles.avatarWrap}>
+                            <Svg width={AVATAR_SIZE} height={AVATAR_SIZE} style={StyleSheet.absoluteFill}>
+                                <Circle
+                                    cx={AVATAR_SIZE / 2}
+                                    cy={AVATAR_SIZE / 2}
+                                    r={RING_RADIUS}
+                                    stroke={colors.border.primary}
+                                    strokeWidth={RING_WIDTH}
+                                    fill="none"
+                                />
+                                {levelProgress > 0 && (
+                                    <Circle
+                                        cx={AVATAR_SIZE / 2}
+                                        cy={AVATAR_SIZE / 2}
+                                        r={RING_RADIUS}
+                                        stroke={colors.accent.primary}
+                                        strokeWidth={RING_WIDTH}
+                                        strokeLinecap="round"
+                                        strokeDasharray={RING_LENGTH}
+                                        strokeDashoffset={RING_LENGTH * (1 - levelProgress)}
+                                        transform={`rotate(-90 ${AVATAR_SIZE / 2} ${AVATAR_SIZE / 2})`}
+                                        fill="none"
+                                    />
+                                )}
+                            </Svg>
+                            {avatarUri ? (
+                                <Image source={{ uri: avatarUri }} style={styles.avatar} />
+                            ) : (
+                                <View style={[styles.avatar, { backgroundColor: colors.background.elevated }]}>
+                                    {initial ? (
+                                        <Text style={[styles.avatarInitial, { color: colors.tint.accentText }]}>{initial}</Text>
+                                    ) : (
+                                        <Ionicons name="person" size={32} color={colors.text.tertiary} />
+                                    )}
+                                </View>
+                            )}
                             <TouchableOpacity
-                                key={type}
-                                onPress={() => setThemeType(type)}
-                                style={[
-                                    styles.colorCircle,
-                                    { backgroundColor: accentColors[type].primary },
-                                    themeType === type && { borderColor: colors.text.primary, borderWidth: 3 }
-                                ]}
-                            />
-                        ))}
-                    </ScrollView>
-                </View>
+                                style={[styles.editPhotoBtn, { backgroundColor: colors.background.elevated, borderColor: colors.background.card }]}
+                                onPress={handleAvatarPress}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Change profile photo"
+                            >
+                                <Ionicons name="camera" size={14} color={colors.text.primary} />
+                            </TouchableOpacity>
+                        </View>
 
-                {/* Notifications */}
-                <View style={[styles.menuItemNew, {
-                    backgroundColor: colors.background.card,
-                    borderColor: colors.border.secondary,
-                    marginTop: 0,
-                }]}>
-                    <View style={[styles.menuIconCircle, { backgroundColor: '#F59E0B15' }]}>
-                        <Ionicons name="notifications" size={20} color="#F59E0B" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.menuItemTitle, { color: colors.text.primary }]}>Daily Reminders</Text>
-                        <Text style={[styles.menuItemSub, { color: colors.text.tertiary }]}>
-                            {remindersEnabled
-                                ? '5 smart reminders: 7:30 AM · 12:15 PM · 3 PM · 6:30 PM · 9 PM'
-                                : 'Tap to enable meal & workout reminders'}
-                        </Text>
-                    </View>
-                    <Switch
-                        value={remindersEnabled ?? true}
-                        onValueChange={toggleReminders}
-                        trackColor={{ false: colors.border.primary, true: '#F59E0B55' }}
-                        thumbColor={remindersEnabled ? '#F59E0B' : colors.text.disabled}
-                    />
-                </View>
-
-                {/* Data & Privacy */}
-                <View style={[styles.dataCard, { backgroundColor: colors.background.card, borderColor: colors.border.secondary, marginTop: 24 }]}>
-                    <View style={styles.dataInfo}>
-                        <Ionicons name="shield-checkmark" size={24} color={colors.accent.primary} />
                         <View style={{ flex: 1 }}>
-                            <Text style={[styles.dataTitle, { color: colors.text.primary }]}>Your Data, Your Control</Text>
-                            <Text style={[styles.dataDesc, { color: colors.text.tertiary }]}>
-                                Export a complete archive of your workout history, nutrition logs, and progress measurements.
+                            <Text style={[styles.profileName, { color: colors.text.primary }]} numberOfLines={2}>
+                                {user?.name || 'Athlete'}
+                            </Text>
+                            <Text style={[styles.levelText, { color: colors.text.tertiary }]}>
+                                Level {level} · {xp} / {xpForNextLevel} XP
+                            </Text>
+                            <View style={[styles.levelTrack, { backgroundColor: colors.border.primary }]}>
+                                <View style={[styles.levelFill, { backgroundColor: colors.accent.primary, width: `${levelProgress * 100}%` }]} />
+                            </View>
+                        </View>
+                    </View>
+
+                    <View style={styles.badgeRow}>
+                        <View style={[styles.badge, { backgroundColor: colors.tint.accentBg }]}>
+                            <Ionicons name="shield-checkmark" size={13} color={colors.tint.accentText} />
+                            <Text style={[styles.badgeText, { color: colors.tint.accentText }]}>
+                                {level < 5 ? 'Novice athlete' : level < 15 ? 'Warrior' : 'Elite titan'}
+                            </Text>
+                        </View>
+                        <View style={[styles.badge, { backgroundColor: colors.background.elevated }]}>
+                            <Text style={[styles.badgeText, { color: colors.text.secondary }]}>
+                                {totalWorkouts} {totalWorkouts === 1 ? 'workout' : 'workouts'}
+                            </Text>
+                        </View>
+                        <View style={[styles.badge, { backgroundColor: colors.background.elevated }]}>
+                            <Text style={[styles.badgeText, { color: colors.text.secondary }]}>
+                                {user?.streakShields || 0} {user?.streakShields === 1 ? 'shield' : 'shields'}
                             </Text>
                         </View>
                     </View>
-                    
-                    <TouchableOpacity 
-                        style={[styles.exportBtn, { backgroundColor: colors.accent.primary }]}
+                </TouchableOpacity>
+
+                <LevelInfoModal
+                    visible={showLevelInfo}
+                    onClose={() => setShowLevelInfo(false)}
+                    user={user}
+                />
+
+                {/* Body stats */}
+                <View style={styles.sectionHeader}>
+                    <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Body stats</Text>
+                    <TouchableOpacity onPress={() => setShowHistory(true)} style={styles.sectionLink}>
+                        <Text style={[styles.sectionLinkText, { color: colors.tint.accentText }]}>View history</Text>
+                    </TouchableOpacity>
+                </View>
+                <View style={styles.statsRow}>
+                    <View style={[styles.statTile, cardStyle]}>
+                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{latestWeight || '–'}</Text>
+                        <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>kg</Text>
+                        {Number(weightChange) !== 0 && (
+                            <Text style={[styles.trendText, { color: Number(weightChange) < 0 ? colors.tint.accentText : colors.tint.redText }]}>
+                                {Number(weightChange) > 0 ? '+' : ''}{weightChange} kg
+                            </Text>
+                        )}
+                    </View>
+                    <View style={[styles.statTile, cardStyle]}>
+                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{user?.height || '–'}</Text>
+                        <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>cm</Text>
+                    </View>
+                    <View style={[styles.statTile, cardStyle]}>
+                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{user?.age || '–'}</Text>
+                        <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>years</Text>
+                    </View>
+                </View>
+
+                {/* Goals: opens the calorie calculator */}
+                <View style={[styles.card, styles.rowCard, cardStyle]}>
+                    <SettingsRow
+                        icon="calculator-outline"
+                        iconBg={colors.tint.orangeBg}
+                        iconColor={colors.tint.orangeText}
+                        title="Goals and calories"
+                        subtitle="Open the calorie calculator"
+                        onPress={() => setShowCalculator(true)}
+                        right={
+                            <>
+                                <Text style={[styles.rowValue, { color: colors.text.secondary }]}>{user?.calorieGoal || 0} kcal</Text>
+                                <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+                            </>
+                        }
+                    />
+                    {divider}
+                    <View style={styles.macroRow}>
+                        {[
+                            { label: 'Protein', value: user?.targetProtein, color: colors.nutrition.protein },
+                            { label: 'Carbs', value: user?.targetCarbs, color: colors.nutrition.carbs },
+                            { label: 'Fats', value: user?.targetFats, color: colors.nutrition.fats },
+                        ].map((macro) => (
+                            <View key={macro.label} style={styles.macroItem}>
+                                <Text style={[styles.macroValue, { color: colors.text.primary }]}>{macro.value || 0} g</Text>
+                                <View style={styles.macroLabelRow}>
+                                    <View style={[styles.macroDot, { backgroundColor: macro.color }]} />
+                                    <Text style={[styles.statLabel, { color: colors.text.tertiary }]}>{macro.label}</Text>
+                                </View>
+                            </View>
+                        ))}
+                    </View>
+                </View>
+
+                {/* Appearance */}
+                <View style={[styles.card, styles.rowCard, cardStyle]}>
+                    <SettingsRow
+                        icon="color-palette-outline"
+                        iconBg={colors.tint.purpleBg}
+                        iconColor={colors.tint.purpleText}
+                        title="Appearance"
+                    />
+                    <View style={styles.appearanceBody}>
+                        <View style={[styles.segment, { backgroundColor: colors.background.primary, borderColor: colors.border.primary }]}>
+                            {([
+                                { value: 'light', label: 'Light', icon: 'sunny' },
+                                { value: 'dark', label: 'Dark', icon: 'moon' },
+                            ] as const).map((option) => {
+                                const active = colorScheme === option.value;
+                                const tone = active ? colors.tint.accentText : colors.text.tertiary;
+                                return (
+                                    <TouchableOpacity
+                                        key={option.value}
+                                        onPress={() => setThemeMode(option.value)}
+                                        style={[styles.segmentBtn, active && { backgroundColor: colors.background.elevated }]}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: active }}
+                                    >
+                                        <Ionicons name={option.icon} size={16} color={tone} />
+                                        <Text style={[styles.segmentText, { color: tone }]}>{option.label}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+
+                        <View style={styles.swatchGrid}>
+                            {(Object.keys(accentColors) as ThemeType[]).map((type) => (
+                                <TouchableOpacity
+                                    key={type}
+                                    onPress={() => setThemeType(type)}
+                                    style={styles.swatchTouch}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${type} accent`}
+                                    accessibilityState={{ selected: themeType === type }}
+                                >
+                                    <View style={[styles.swatchRing, { borderColor: themeType === type ? colors.text.primary : 'transparent' }]}>
+                                        {/* The shade the accent really has in the current mode */}
+                                        <View style={[styles.swatch, { backgroundColor: getThemeColors(colorScheme, type).accent.primary }]} />
+                                    </View>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </View>
+                </View>
+
+                {/* Reminders, data and account */}
+                <View style={[styles.card, styles.rowCard, cardStyle]}>
+                    <SettingsRow
+                        icon="notifications-outline"
+                        iconBg={colors.tint.blueBg}
+                        iconColor={colors.tint.blueText}
+                        title="Daily reminders"
+                        subtitle={remindersEnabled
+                            ? '7:30 AM · 12:15 PM · 3 PM · 6:30 PM · 9 PM'
+                            : 'Turn on meal and workout reminders'}
+                        right={
+                            <Switch
+                                value={remindersEnabled ?? true}
+                                onValueChange={toggleReminders}
+                                trackColor={{ false: colors.border.primary, true: colors.tint.accentBorder }}
+                                thumbColor={remindersEnabled ? colors.accent.primary : colors.text.tertiary}
+                                accessibilityLabel="Daily reminders"
+                            />
+                        }
+                    />
+                    {divider}
+                    <SettingsRow
+                        icon="cloud-outline"
+                        iconBg={colors.tint.accentBg}
+                        iconColor={colors.tint.accentText}
+                        title="Cloud backup"
+                        subtitle={backupStatus}
+                    />
+                    {divider}
+                    <SettingsRow
+                        icon={isExporting ? 'sync' : 'download-outline'}
+                        iconBg={colors.tint.purpleBg}
+                        iconColor={colors.tint.purpleText}
+                        title={isExporting ? 'Compiling...' : 'Export progress report'}
+                        subtitle="Workouts, nutrition and measurements as a PDF"
                         onPress={handleExportData}
                         disabled={isExporting}
-                    >
-                        {isExporting ? (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                <Ionicons name="sync" size={18} color="white" />
-                                <Text style={styles.exportBtnText}>Compiling...</Text>
-                            </View>
-                        ) : (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                <Ionicons name="document-text-outline" size={18} color="white" />
-                                <Text style={styles.exportBtnText}>Export Progress Report (PDF)</Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
-                </View>
-
-                {/* Legal */}
-                <Text style={[styles.sectionTitleNew, { color: colors.text.primary, marginTop: 24, marginBottom: 14 }]}>Legal</Text>
-                <TouchableOpacity
-                    style={[styles.menuItemNew, { backgroundColor: colors.background.card, borderColor: colors.border.secondary }]}
-                    onPress={() => Linking.openURL('https://sid-bigint.github.io/gymGuide360/privacy-policy.html')}
-                >
-                    <View style={[styles.menuIconCircle, { backgroundColor: '#6366F115' }]}>
-                        <Ionicons name="document-text-outline" size={20} color="#6366F1" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.menuItemTitle, { color: colors.text.primary }]}>Privacy Policy</Text>
-                        <Text style={[styles.menuItemSub, { color: colors.text.tertiary }]}>How we handle your data</Text>
-                    </View>
-                    <Ionicons name="open-outline" size={18} color={colors.text.disabled} />
-                </TouchableOpacity>
-
-                {/* Account Actions */}
-                <View style={[styles.actionRowNew, { marginTop: 24 }]}>
-                    <TouchableOpacity
-                        style={[styles.actionBtnSecondary, { borderColor: colors.border.primary }]}
+                        right={<Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />}
+                    />
+                    {divider}
+                    <SettingsRow
+                        icon="create-outline"
+                        iconBg={colors.tint.orangeBg}
+                        iconColor={colors.tint.orangeText}
+                        title="Update profile"
                         onPress={() => router.push('/onboarding')}
-                    >
-                        <Ionicons name="settings-outline" size={18} color={colors.text.secondary} />
-                        <Text style={[styles.actionBtnTextSec, { color: colors.text.secondary }]}>Update Profile</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.actionBtnPrimary, { backgroundColor: '#EF4444' + '10' }]}
-                        onPress={handleLogout}
-                    >
-                        <Ionicons name="log-out-outline" size={18} color="#EF4444" />
-                        <Text style={[styles.actionBtnTextSec, { color: '#EF4444' }]}>Log Out</Text>
-                    </TouchableOpacity>
+                        right={<Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />}
+                    />
+                    {divider}
+                    <SettingsRow
+                        icon="document-text-outline"
+                        iconBg={colors.tint.blueBg}
+                        iconColor={colors.tint.blueText}
+                        title="Privacy policy"
+                        subtitle="How we handle your data"
+                        onPress={() => Linking.openURL('https://sid-bigint.github.io/gymGuide360/privacy-policy.html')}
+                        right={<Ionicons name="open-outline" size={18} color={colors.text.tertiary} />}
+                    />
                 </View>
 
-                {/* Delete Account */}
-                <TouchableOpacity
-                    style={[styles.actionBtnPrimary, { backgroundColor: '#EF4444' + '15', marginTop: 12, paddingVertical: 14 }]}
-                    onPress={handleDeleteAccount}
-                >
-                    <Ionicons name="trash-outline" size={20} color="#EF4444" />
-                    <Text style={{ color: '#EF4444', fontWeight: '800', marginLeft: 8 }}>Delete Account</Text>
-                </TouchableOpacity>
-
-                <View style={{ height: 40 }} />
+                {/* Account actions */}
+                <View style={styles.actionRow}>
+                    <TouchableOpacity style={[styles.actionBtn, cardStyle]} onPress={handleLogout}>
+                        <Text style={[styles.actionBtnText, { color: colors.text.primary }]}>Log out</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: colors.tint.redBg, borderColor: colors.tint.redBorder }]}
+                        onPress={handleDeleteAccount}
+                    >
+                        <Text style={[styles.actionBtnText, { color: colors.tint.redText }]}>Delete account</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Weight History Modal */}
@@ -596,34 +592,31 @@ export default function ProfileScreen() {
             >
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { backgroundColor: colors.background.primary }]}>
-                        <View style={[styles.modalHeader, { borderBottomColor: colors.border.secondary }]}>
+                        <View style={[styles.modalHeader, { borderBottomColor: colors.border.primary }]}>
                             <TouchableOpacity
                                 onPress={() => {
                                     setShowHistory(false);
                                     setEditingItem(null);
                                     setNewWeight('');
                                 }}
-                                style={{ padding: 4 }}
+                                style={[styles.closeBtn, { backgroundColor: colors.background.elevated }]}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close"
                             >
-                                <Ionicons name="close" size={24} color={colors.text.primary} />
+                                <Ionicons name="close" size={22} color={colors.text.primary} />
                             </TouchableOpacity>
-                            <Text style={[styles.title, { color: colors.text.primary, flex: 1, textAlign: 'center' }]}>Weight History</Text>
-                            <View style={{ width: 32 }} />
+                            <Text style={[styles.modalTitle, { color: colors.text.primary }]}>Weight history</Text>
+                            <View style={{ width: 44 }} />
                         </View>
 
-                        <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
+                        <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
                             {/* Input Form at Top */}
-                            <View style={[styles.logContainer, { backgroundColor: colors.background.card }]}>
+                            <View style={[styles.logContainer, cardStyle]}>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={{
-                                        color: editingItem ? colors.accent.primary : colors.text.secondary,
-                                        fontWeight: '700',
-                                        fontSize: 12,
-                                        marginBottom: 8
-                                    }}>
+                                    <Text style={[styles.logLabel, { color: editingItem ? colors.tint.accentText : colors.text.secondary }]}>
                                         {editingItem
                                             ? `Update entry for ${format(new Date(editingItem.date), 'MMM dd')}`
-                                            : "Log New Weight (Today)"}
+                                            : "Log new weight (today)"}
                                     </Text>
                                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                         <TextInput
@@ -631,31 +624,32 @@ export default function ProfileScreen() {
                                                 backgroundColor: colors.background.elevated,
                                                 color: colors.text.primary,
                                                 borderColor: colors.border.primary,
-                                                flex: 1
                                             }]}
                                             placeholder="Enter weight..."
-                                            placeholderTextColor={colors.text.disabled}
+                                            placeholderTextColor={colors.text.tertiary}
                                             keyboardType="numeric"
                                             value={newWeight}
                                             onChangeText={setNewWeight}
                                         />
-                                        <Text style={{ position: 'absolute', right: 16, color: colors.text.tertiary, fontSize: 14 }}>kg</Text>
+                                        <Text style={[styles.inputUnit, { color: colors.text.tertiary }]}>kg</Text>
                                     </View>
                                 </View>
                                 <TouchableOpacity
-                                    style={[styles.saveButton, { backgroundColor: editingItem ? colors.accent.primary : colors.accent.success }]}
+                                    style={[styles.saveButton, { backgroundColor: colors.accent.primary }]}
                                     onPress={handleLogWeight}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={editingItem ? 'Save weight' : 'Add weight'}
                                 >
                                     <Ionicons name={editingItem ? "save" : "add"} size={24} color={colors.text.inverse} />
                                 </TouchableOpacity>
                             </View>
 
                             {/* List Header */}
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingHorizontal: 4 }}>
-                                <Text style={{ color: colors.text.secondary, fontWeight: '700', fontSize: 14 }}>Recent Entries</Text>
+                            <View style={styles.listHeader}>
+                                <Text style={[styles.listTitle, { color: colors.text.primary }]}>Recent entries</Text>
                                 {editingItem && (
-                                    <TouchableOpacity onPress={() => { setEditingItem(null); setNewWeight(''); }}>
-                                        <Text style={{ color: colors.text.tertiary, fontSize: 12 }}>Cancel Edit</Text>
+                                    <TouchableOpacity onPress={() => { setEditingItem(null); setNewWeight(''); }} style={styles.sectionLink}>
+                                        <Text style={[styles.cancelEdit, { color: colors.text.tertiary }]}>Cancel edit</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
@@ -663,7 +657,7 @@ export default function ProfileScreen() {
                             {measurements.length === 0 ? (
                                 <View style={styles.emptyState}>
                                     <Ionicons name="barbell-outline" size={48} color={colors.text.disabled} />
-                                    <Text style={[styles.emptyText, { color: colors.text.disabled }]}>No measurements yet</Text>
+                                    <Text style={[styles.emptyText, { color: colors.text.secondary }]}>No measurements yet</Text>
                                 </View>
                             ) : (
                                 <View style={styles.weightList}>
@@ -673,10 +667,8 @@ export default function ProfileScreen() {
                                             style={[
                                                 styles.weightRow,
                                                 {
-                                                    borderBottomColor: colors.border.secondary,
-                                                    backgroundColor: editingItem?.id === m.id ? colors.accent.primary + '10' : 'transparent',
-                                                    borderRadius: 12,
-                                                    paddingHorizontal: 8
+                                                    borderBottomColor: colors.border.primary,
+                                                    backgroundColor: editingItem?.id === m.id ? colors.tint.accentBg : 'transparent',
                                                 }
                                             ]}
                                             onPress={() => {
@@ -690,7 +682,7 @@ export default function ProfileScreen() {
                                                     <Text style={[styles.weightDate, { color: colors.text.primary }]}>
                                                         {format(new Date(m.date), 'MMM dd, yyyy')}
                                                     </Text>
-                                                    <Text style={[styles.weightTime, { color: colors.text.disabled }]}>
+                                                    <Text style={[styles.weightTime, { color: colors.text.tertiary }]}>
                                                         {format(new Date(m.date), 'h:mm a')}
                                                     </Text>
                                                 </View>
@@ -703,9 +695,11 @@ export default function ProfileScreen() {
                                                         e.stopPropagation(); // Prevent edit mode triggering
                                                         handleDeleteWeight(m.id);
                                                     }}
-                                                    style={{ marginLeft: spacing.md, padding: 4 }}
+                                                    style={styles.deleteBtn}
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel="Delete weight entry"
                                                 >
-                                                    <Ionicons name="trash-outline" size={20} color={colors.accent.warning} />
+                                                    <Ionicons name="trash-outline" size={20} color={colors.tint.redText} />
                                                 </TouchableOpacity>
                                             </View>
                                         </TouchableOpacity>
@@ -725,23 +719,23 @@ export default function ProfileScreen() {
                 onRequestClose={() => setDeleteId(null)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.confirmModal, { backgroundColor: colors.background.elevated }]}>
-                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete Entry?</Text>
+                    <View style={[styles.confirmModal, cardStyle]}>
+                        <Text style={[styles.confirmTitle, { color: colors.text.primary }]}>Delete entry?</Text>
                         <Text style={[styles.confirmText, { color: colors.text.secondary }]}>
                             Are you sure you want to remove this weight entry? This action cannot be undone.
                         </Text>
                         <View style={styles.confirmButtons}>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.background.card }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}
                                 onPress={() => setDeleteId(null)}
                             >
                                 <Text style={[styles.confirmButtonText, { color: colors.text.primary }]}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.confirmButton, { backgroundColor: colors.accent.warning }]}
+                                style={[styles.confirmButton, { backgroundColor: colors.tint.redBg, borderColor: colors.tint.redBorder }]}
                                 onPress={confirmDelete}
                             >
-                                <Text style={[styles.confirmButtonText, { color: colors.text.inverse }]}>Delete</Text>
+                                <Text style={[styles.confirmButtonText, { color: colors.tint.redText }]}>Delete</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -804,594 +798,149 @@ export default function ProfileScreen() {
                 }}
             />
         </ScrollView>
+        </View>
+    );
+}
+
+interface SettingsRowProps {
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    iconBg: string;
+    iconColor: string;
+    title: string;
+    subtitle?: string;
+    right?: React.ReactNode;
+    onPress?: () => void;
+    disabled?: boolean;
+}
+
+function SettingsRow({ icon, iconBg, iconColor, title, subtitle, right, onPress, disabled }: SettingsRowProps) {
+    const { colors } = useTheme();
+    const content = (
+        <>
+            <View style={[styles.rowIcon, { backgroundColor: iconBg }]}>
+                <Ionicons name={icon} size={20} color={iconColor} />
+            </View>
+            <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: colors.text.primary }]}>{title}</Text>
+                {!!subtitle && <Text style={[styles.rowSubtitle, { color: colors.text.tertiary }]}>{subtitle}</Text>}
+            </View>
+            {right}
+        </>
+    );
+
+    if (!onPress) return <View style={styles.row}>{content}</View>;
+    return (
+        <TouchableOpacity style={styles.row} onPress={onPress} disabled={disabled} accessibilityRole="button">
+            {content}
+        </TouchableOpacity>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    profileHeaderWrapper: {
-        paddingHorizontal: spacing.xl,
-        marginTop: 20,
-    },
-    profileHeaderCardCentered: {
-        borderRadius: 32,
-        padding: 24,
-        overflow: 'hidden',
-        elevation: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 20,
-    },
-    cardGlowCentered: {
+    container: { flex: 1 },
+    page: { paddingHorizontal: spacing.xl, paddingTop: 12, paddingBottom: 40, gap: 14 },
+    screenTitle: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36 },
+    card: { borderWidth: 1, borderRadius: 26 },
+
+    // Profile card
+    profileCard: { padding: 18, overflow: 'hidden' },
+    profileAccent: { position: 'absolute', right: -40, top: -50, width: 160, height: 160, borderRadius: 80 },
+    profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+    avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE, alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+    avatarInitial: { fontFamily: fonts.heading, fontSize: 26 },
+    editPhotoBtn: {
         position: 'absolute',
-        top: -60,
-        right: -60,
-        width: 200,
-        height: 200,
-        borderRadius: 100,
-    },
-    cardGlowSecondaryCentered: {
-        position: 'absolute',
-        bottom: -40,
-        left: -60,
-        width: 160,
-        height: 160,
-        borderRadius: 80,
-    },
-    bgIconLarge: {
-        position: 'absolute',
-        bottom: -60,
-        left: -40,
-        transform: [{ rotate: '-20deg' }],
-    },
-    cardTopSectionCentered: {
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    avatarWrapperCentered: {
-        position: 'relative',
-        marginBottom: 16,
-    },
-    avatarGradientRing: {
-        padding: 3,
-        borderRadius: 50,
-    },
-    avatarContainerCentered: {
-        width: 86,
-        height: 86,
-        borderRadius: 43,
-        padding: 4,
-    },
-    profileAvatarCentered: {
-        width: '100%',
-        height: '100%',
-        borderRadius: 40,
-    },
-    avatarPlaceholderCentered: {
-        width: '100%',
-        height: '100%',
-        borderRadius: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    editPhotoBtnCentered: {
-        position: 'absolute',
-        bottom: 0,
-        right: 0,
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        right: -4,
+        bottom: -4,
+        width: 30,
+        height: 30,
+        borderRadius: 15,
         borderWidth: 2,
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 4,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
     },
-    headerTextSectionCentered: {
-        alignItems: 'center',
-        width: '100%',
-    },
-    rankBadgeGoldCentered: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 12,
-        marginBottom: 10,
-        borderWidth: 1,
-    },
-    rankBadgeTextCentered: {
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 1.5,
-        textTransform: 'uppercase',
-    },
-    profileNameMainCentered: {
-        fontSize: 26,
-        fontWeight: '900',
-        letterSpacing: -0.5,
-        marginBottom: 20,
-    },
-    miniStatsRowCentered: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-evenly',
-        width: '100%',
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        borderRadius: 20,
-        borderWidth: 1,
-    },
-    miniStatItemCentered: {
-        alignItems: 'center',
-        flex: 1,
-    },
-    miniStatValueCentered: {
-        fontSize: 18,
-        fontWeight: '800',
-        marginBottom: 2,
-    },
-    miniStatLabelCentered: {
-        fontSize: 10,
-        fontWeight: '600',
-        textTransform: 'uppercase',
-    },
-    miniStatDivider: {
-        width: 1,
-        height: 24,
-    },
-    xpProgressSectionCentered: {
-        width: '100%',
-    },
-    xpLabelRowCentered: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-end',
-        marginBottom: 8,
-    },
-    xpLabelLeftCentered: {
-        fontSize: 12,
-        fontWeight: '900',
-        letterSpacing: 1,
-    },
-    xpLabelRightCentered: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.5,
-    },
-    xpBarContainerNewCentered: {
-        height: 8,
-        width: '100%',
-        borderRadius: 4,
-        overflow: 'hidden',
-    },
-    xpBarFillNewCentered: {
-        height: '100%',
-        borderRadius: 4,
-        position: 'relative',
-    },
-    xpBarShineCentered: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '40%',
-        backgroundColor: 'rgba(255,255,255,0.2)',
-    },
-    content: {
-        paddingTop: 24,
-        paddingHorizontal: spacing.xl,
-    },
-    achievementsWrapper: {
-        marginTop: 32,
-        paddingHorizontal: spacing.xl,
-    },
-    badgeScroll: {
-        gap: 12,
-        paddingVertical: 8,
-    },
-    badgeCard: {
-        width: 100,
-        padding: 12,
-        borderRadius: 20,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.05)',
-    },
-    badgeIconCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 8,
-    },
-    badgeName: {
-        fontSize: 10,
-        fontWeight: '700',
-        textAlign: 'center',
-    },
-    lockIcon: {
-        position: 'absolute',
-        top: 8,
-        right: 8,
-    },
-    weeklySummaryCard: {
-        padding: 20,
-        borderRadius: 28,
-        borderWidth: 1,
-        marginBottom: 32,
-    },
-    summaryHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginBottom: 16,
-    },
-    summaryTitle: {
-        fontSize: 12,
-        fontWeight: '900',
-        letterSpacing: 1,
-    },
-    summaryGrid: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    summaryItem: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    summaryValue: {
-        fontSize: 20,
-        fontWeight: '900',
-    },
-    summaryLabel: {
-        fontSize: 10,
-        fontWeight: '600',
-        marginTop: 2,
-    },
-    summaryDivider: {
-        width: 1,
-        height: 24,
-        backgroundColor: 'rgba(0,0,0,0.1)',
-    },
-    sectionHeaderNew: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 14,
-    },
-    dataCard: {
-        padding: 20,
-        borderRadius: 24,
-        borderWidth: 1,
-        gap: 20,
-    },
-    dataInfo: {
-        flexDirection: 'row',
-        gap: 16,
-        alignItems: 'center',
-    },
-    dataTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        marginBottom: 4,
-    },
-    dataDesc: {
-        fontSize: 13,
-        lineHeight: 18,
-    },
-    exportBtn: {
-        height: 52,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    exportBtnText: {
-        color: 'white',
-        fontWeight: '700',
-        fontSize: 15,
-    },
-    sectionTitleNew: {
-        fontSize: 18,
-        fontWeight: '800',
-        letterSpacing: -0.5,
-    },
-    statsRowNew: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    statBox: {
-        flex: 1,
-        padding: 16,
-        borderRadius: 24,
-        borderWidth: 1,
-        ...shadows.sm,
-    },
-    statIconCircle: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 12,
-    },
-    statValueNew: {
-        fontSize: 22,
-        fontWeight: '900',
-    },
-    statLabelNew: {
-        fontSize: 12,
-        fontWeight: '600',
-        marginTop: 2,
-    },
-    trendBadge: {
-        position: 'absolute',
-        top: 16,
-        right: 16,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    trendText: {
-        fontSize: 11,
-        fontWeight: '800',
-    },
-    targetsList: {
-        borderRadius: 24,
-        padding: 16,
-        borderWidth: 1,
-        ...shadows.sm,
-    },
-    targetItem: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 10,
-    },
-    targetInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    targetDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    targetName: {
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    targetValue: {
-        fontSize: 15,
-        fontWeight: '800',
-    },
-    dividerNew: {
-        height: 1,
-        backgroundColor: 'rgba(0,0,0,0.03)',
-        marginVertical: 4,
-    },
-    menuItemNew: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        borderRadius: 20,
-        borderWidth: 1,
-        marginBottom: 12,
-        gap: 14,
-        ...shadows.sm,
-    },
-    menuIconCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    menuItemTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-    },
-    menuItemSub: {
-        fontSize: 12,
-        fontWeight: '500',
-        marginTop: 2,
-    },
-    themeToggleNew: {
-        flexDirection: 'row',
-        backgroundColor: 'rgba(0,0,0,0.05)',
-        padding: 4,
-        borderRadius: 10,
-    },
-    themeToggleBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionRowNew: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 32,
-    },
-    actionBtnSecondary: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        height: 56,
-        borderRadius: 18,
-        borderWidth: 1.5,
-    },
-    actionBtnPrimary: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        height: 56,
-        borderRadius: 18,
-    },
-    actionBtnTextSec: {
-        fontSize: 15,
-        fontWeight: '800',
-    },
-    // Keep internal modal styles same but refined
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
-        justifyContent: 'flex-end',
-    },
-    modalContent: {
-        borderTopLeftRadius: 36,
-        borderTopRightRadius: 36,
-        height: '85%',
-        paddingTop: 8,
-    },
-    modalHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 24,
-        borderBottomWidth: 1,
-    },
-    title: {
-        fontSize: 20,
-        fontWeight: '900',
-    },
-    logContainer: {
-        flexDirection: 'row',
-        padding: 20,
-        borderRadius: 24,
-        marginBottom: 20,
-        alignItems: 'center',
-        gap: 12,
-    },
-    input: {
-        height: 54,
-        borderRadius: 16,
-        paddingHorizontal: 16,
-        fontSize: 16,
-        fontWeight: '700',
-    },
-    saveButton: {
-        width: 54,
-        height: 54,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    weightList: {
-        paddingBottom: 40,
-    },
-    weightRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 18,
-        borderBottomWidth: 1,
-    },
-    weightLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-    },
-    weightDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    weightDate: {
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    weightTime: {
-        fontSize: 12,
-        opacity: 0.5,
-    },
-    weightRight: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    weightValue: {
-        fontSize: 18,
-        fontWeight: '900',
-    },
-    weightUnit: {
-        fontSize: 13,
-        fontWeight: '600',
-        marginLeft: 2,
-    },
-    confirmModal: {
-        width: '85%',
-        padding: 24,
-        borderRadius: 32,
-        alignSelf: 'center',
-        marginTop: 'auto',
-        marginBottom: 'auto',
-    },
-    confirmTitle: {
-        fontSize: 20,
-        fontWeight: '900',
-        textAlign: 'center',
-        marginBottom: 12,
-    },
-    confirmText: {
-        fontSize: 15,
-        textAlign: 'center',
-        lineHeight: 22,
-        marginBottom: 24,
-        opacity: 0.8,
-    },
-    confirmButtons: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    confirmButton: {
-        flex: 1,
-        padding: 16,
-        borderRadius: 16,
-        alignItems: 'center',
-    },
-    confirmButtonText: {
-        fontSize: 15,
-        fontWeight: '800',
-    },
-    colorCircle: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        borderWidth: 2,
-        borderColor: 'transparent',
-    },
-    emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 40,
-    },
-    emptyText: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginTop: 16,
-    },
-    emptySubtext: {
-        fontSize: 14,
-        marginTop: 8,
-        textAlign: 'center',
-    }
+    profileName: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 32 },
+    levelText: { fontSize: 13, marginTop: 2, marginBottom: 8 },
+    levelTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+    levelFill: { height: 6, borderRadius: 3 },
+    badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+    badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: borderRadius.full },
+    badgeText: { fontSize: 12, fontWeight: '600' },
+
+    // Body stats
+    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -8 },
+    sectionTitle: { fontFamily: fonts.heading, fontSize: 18 },
+    sectionLink: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
+    sectionLinkText: { fontSize: 14, fontWeight: '600' },
+    statsRow: { flexDirection: 'row', gap: 10 },
+    statTile: { flex: 1, borderWidth: 1, borderRadius: 22, padding: 12, alignItems: 'center' },
+    statValue: { fontFamily: fonts.heading, fontSize: 22 },
+    statLabel: { fontSize: 12 },
+    trendText: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+
+    // Settings rows
+    rowCard: { paddingVertical: 6 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+    rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    rowTitle: { fontSize: 15, fontWeight: '600' },
+    rowSubtitle: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+    rowValue: { fontSize: 13, fontWeight: '600' },
+    divider: { height: 1, marginHorizontal: 16 },
+    macroRow: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12 },
+    macroItem: { flex: 1, alignItems: 'center', gap: 2 },
+    macroValue: { fontFamily: fonts.heading, fontSize: 18 },
+    macroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    macroDot: { width: 8, height: 8, borderRadius: 4 },
+
+    // Appearance
+    appearanceBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10, gap: 12 },
+    segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 16, padding: 4 },
+    segmentBtn: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    segmentText: { fontSize: 14, fontWeight: '600' },
+    swatchGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+    swatchTouch: { width: '16.66%', height: 48, alignItems: 'center', justifyContent: 'center' },
+    swatchRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    swatch: { width: 30, height: 30, borderRadius: 15 },
+
+    // Account actions
+    actionRow: { flexDirection: 'row', gap: 10 },
+    actionBtn: { flex: 1, height: 50, borderRadius: borderRadius.full, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    actionBtnText: { fontSize: 15, fontWeight: '700' },
+
+    // Weight history sheet
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+    modalContent: { borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '85%' },
+    modalHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1 },
+    closeBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    modalTitle: { flex: 1, textAlign: 'center', fontFamily: fonts.heading, fontSize: 20 },
+    modalBody: { paddingTop: 20, paddingHorizontal: spacing.xl },
+    logContainer: { flexDirection: 'row', padding: 16, borderWidth: 1, borderRadius: 24, marginBottom: 20, alignItems: 'flex-end', gap: 12 },
+    logLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8 },
+    input: { flex: 1, height: 52, borderRadius: 16, borderWidth: 1, paddingLeft: 16, paddingRight: 44, fontSize: 16, fontWeight: '600' },
+    inputUnit: { position: 'absolute', right: 16, fontSize: 14 },
+    saveButton: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+    listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, minHeight: 44 },
+    listTitle: { fontFamily: fonts.heading, fontSize: 17 },
+    cancelEdit: { fontSize: 13, fontWeight: '600' },
+    weightList: { paddingBottom: 40 },
+    weightRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14, borderBottomWidth: 1 },
+    weightLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    weightDot: { width: 8, height: 8, borderRadius: 4 },
+    weightDate: { fontSize: 15, fontWeight: '600' },
+    weightTime: { fontSize: 12, marginTop: 2 },
+    weightRight: { flexDirection: 'row', alignItems: 'center' },
+    weightValue: { fontFamily: fonts.heading, fontSize: 18 },
+    weightUnit: { fontSize: 13, marginLeft: 4 },
+    deleteBtn: { width: 44, height: 44, marginLeft: 4, alignItems: 'center', justifyContent: 'center' },
+
+    // Delete confirmation
+    confirmModal: { width: '85%', padding: 24, borderRadius: 26, borderWidth: 1, alignSelf: 'center', marginTop: 'auto', marginBottom: 'auto' },
+    confirmTitle: { fontFamily: fonts.heading, fontSize: 20, textAlign: 'center', marginBottom: 12 },
+    confirmText: { fontSize: 15, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+    confirmButtons: { flexDirection: 'row', gap: 12 },
+    confirmButton: { flex: 1, height: 50, borderRadius: borderRadius.full, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    confirmButtonText: { fontSize: 15, fontWeight: '700' },
+    emptyState: { alignItems: 'center', justifyContent: 'center', padding: 40 },
+    emptyText: { fontFamily: fonts.heading, fontSize: 17, marginTop: 16 },
 });

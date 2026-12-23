@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Dimensions, StatusBar, Image, Animated , Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, Modal, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { useUserStore } from '../../src/store/useUserStore';
 import { useNutritionStore } from '../../src/store/useNutritionStore';
@@ -9,443 +9,25 @@ import { useHealthConnectStore } from '../../src/store/useHealthConnectStore';
 import { useNotesStore } from '../../src/store/useNotesStore';
 import { useTheme } from '../../src/store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { spacing, borderRadius, shadows } from '../../src/constants/theme';
+import { fonts } from '../../src/constants/theme';
+import Svg, { Circle } from 'react-native-svg';
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, isSameMonth, addMonths, subMonths, isAfter, startOfDay } from 'date-fns';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MuscleVisualizerCard } from '../../src/components/MuscleVisualizerCard';
 import useMuscleStore from '../../src/store/useMuscleStore';
 import MuscleRepository from '../../src/repositories/MuscleRepository';
 import { useAuthStore } from '../../src/store/useAuthStore';
+import { useAlertStore } from '../../src/store/useAlertStore';
 import { DashboardHeader } from '../../src/components/dashboard/DashboardHeader';
-import { GamificationWidget } from '../../src/components/dashboard/GamificationWidget';
 import { TutorialOverlay } from '../../src/components/dashboard/TutorialOverlay';
 import { DASHBOARD_TOUR_STEPS } from '../../src/components/dashboard/DashboardTutorialOverlay';
 import { TourHighlightWrapper } from '../../src/components/dashboard/TourHighlightWrapper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CalorieCalculator } from '../../src/components/CalorieCalculator';
 
-const { width } = Dimensions.get('window');
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  headerWrapper: {
-    paddingBottom: 20,
-  },
-  headerGradient: {
-    paddingTop: StatusBar.currentHeight ? StatusBar.currentHeight + 20 : 60,
-    paddingHorizontal: spacing.xl,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  greetingText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  usernameText: {
-    color: 'white',
-    fontSize: 32,
-    fontWeight: '800',
-  },
-  profileBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    padding: 2,
-  },
-  avatarContainer: {
-    flex: 1,
-    backgroundColor: 'white',
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  headerActionText: {
-    color: 'white',
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: 40,
-  },
-  activeWorkoutCard: {
-    marginBottom: spacing.lg,
-    borderRadius: 20,
-    overflow: 'hidden',
-    ...shadows.md,
-  },
-  activeGradient: {
-    padding: spacing.lg,
-  },
-  activeWorkoutContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  activeIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeTitle: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  activeRoutine: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'white',
-  },
-  liveText: {
-    color: 'white',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  notebookCard: {
-    marginTop: -spacing.md,
-    marginBottom: spacing.xl,
-    borderRadius: 24,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    ...shadows.sm,
-  },
-  notebookIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notebookTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    marginBottom: 3,
-  },
-  notebookMeta: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  mainCard: {
-    padding: spacing.lg,
-    borderRadius: 24,
-    ...shadows.sm,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  cardTitle: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-  },
-  calorieInfo: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 12,
-  },
-  calorieMain: {
-    fontSize: 32,
-    fontWeight: '900',
-  },
-  calorieGoal: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 4,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: 'rgba(0,0,0,0.05)',
-    borderRadius: 4,
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  macroRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  macroItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  macroDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  macroText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  smallCard: {
-    flex: 1,
-    padding: spacing.md,
-    borderRadius: 20,
-    justifyContent: 'center',
-    ...shadows.sm,
-  },
-  smallLabel: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-  },
-  smallValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  actionGrid: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: 30,
-  },
-  heroActionBtn: {
-    flex: 1,
-    height: 140,
-    borderRadius: 28,
-    padding: spacing.lg,
-    justifyContent: 'space-between',
-    ...shadows.md,
-  },
-  actionIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBtnLabel: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  activityFeed: {
-    marginTop: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  activityItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  activityIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  activityInfo: {
-    flex: 1,
-  },
-  activityName: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  activityMeta: {
-    fontSize: 12,
-  },
-  activityStats: {
-    alignItems: 'flex-end',
-  },
-  activityVolume: {
-    fontSize: 15,
-    fontWeight: '800',
-    marginBottom: 2,
-  },
-  activityDuration: {
-    fontSize: 12,
-  },
-  emptyActivity: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    height: '80%',
-    padding: spacing.xl,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  calendarWrapper: {
-    marginBottom: 24,
-  },
-  calendarHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 8,
-  },
-  monthText: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  calendarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  calendarDayLabel: {
-    width: (width - spacing.xl * 2 - 16) / 7,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  calendarDay: {
-    width: (width - spacing.xl * 2 - 16) / 7,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    marginBottom: 4,
-    paddingTop: 4,
-  },
-  calendarDayText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  calendarWeightTag: {
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 4,
-    marginTop: 2,
-  },
-  calendarWeightText: {
-    fontSize: 9,
-    fontWeight: '800',
-  },
-
-  weightInputSection: {
-    marginBottom: 32,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  weightInput: {
-    fontSize: 48,
-    fontWeight: '900',
-    borderBottomWidth: 2,
-    minWidth: 120,
-    paddingBottom: 4,
-  },
-  unitLabel: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  saveBtn: {
-    height: 60,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.md,
-  },
-  saveBtnText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-});
-
 export default function Dashboard() {
   const { user, loadUser } = useUserStore();
   const { totals, loadLogs: loadNutrition } = useNutritionStore();
-  const { activeWorkout, history, streak, loadRoutines: loadWorkouts, loadHistory, loadStreak, exercises } = useWorkoutStore();
+  const { activeWorkout, history, streak, loadRoutines: loadWorkouts, loadHistory, loadStreak, exercises, routines, startWorkout } = useWorkoutStore();
   const { measurements, loadMeasurements, addMeasurement } = useProgressStore();
   const notebookItems = useNotesStore((s) => s.items);
   const { user: authUser } = useAuthStore();
@@ -511,9 +93,10 @@ export default function Dashboard() {
     connectAndSync,
     openHealthConnectApp,
   } = useHealthConnectStore();
-  const { colors, mode } = useTheme();
+  const { colors } = useTheme();
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const sectionY = useRef<Record<number, number>>({});
   const [isTourVisible, setIsTourVisible] = useState(false);
   const [tourStep, setTourStep] = useState(1);
 
@@ -537,15 +120,10 @@ export default function Dashboard() {
   const handleStepChange = (nextStep: number) => {
     setTourStep(nextStep);
     
-    // Scroll targets matching the actual top-to-bottom layout order:
-    // Step 1: Header (no scroll needed, it's above the ScrollView)
-    // Step 2: Stats Row (top of ScrollView)
-    // Step 3: Muscle Visualizer (below stats ~250px)
-    // Step 4: Quick Actions (below visualizer ~550px)
-    // Step 5: Activity Feed (near bottom ~550px)
-    const scrollTargets = [0, 0, 150, 380, 550];
-    const targetY = scrollTargets[nextStep - 1];
-    
+    // Steps 2-5 live inside the ScrollView; use their measured positions so
+    // conditional cards above them (active workout, calorie prompt) don't throw it off.
+    const targetY = Math.max(0, (sectionY.current[nextStep] ?? 0) - 16);
+
     scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
   };
 
@@ -668,11 +246,37 @@ export default function Dashboard() {
 
   const lastWorkout = history && history.length > 0 ? history[0] : null;
 
+  // Hero card: pinned routine first, otherwise the first one in the list.
+  const upNext = useMemo(() => {
+    if (!routines || routines.length === 0) return null;
+    return routines.find(r => r.isPinned) || routines[0];
+  }, [routines]);
+
+  // Monday-first strip for the "This week" card.
+  const weekStrip = useMemo(() => {
+    const today = new Date();
+    const days = eachDayOfInterval({ start: startOfWeek(today, { weekStartsOn: 1 }), end: endOfWeek(today, { weekStartsOn: 1 }) });
+    // activeDays holds local 'yyyy-MM-dd' keys, so compare keys (new Date(key) would parse as UTC).
+    const active = new Set(streak.activeDays);
+    const todayKey = format(today, 'yyyy-MM-dd');
+    return days.map(d => {
+      const key = format(d, 'yyyy-MM-dd');
+      return {
+        key,
+        label: format(d, 'EEEEE'),
+        isToday: key === todayKey,
+        isUpcoming: key > todayKey,
+        done: active.has(key),
+      };
+    });
+  }, [streak.activeDays]);
+  const daysTrained = weekStrip.filter(d => d.done).length;
+
   const greeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 18) return 'Good Afternoon';
-    return 'Good Evening';
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
   };
 
   const calorieProgress = useMemo(() => {
@@ -699,6 +303,31 @@ export default function Dashboard() {
 
 
 
+  // Same rules as the Routines tab: never replace a running workout.
+  const handleStartUpNext = async () => {
+    if (!upNext) {
+      router.push('/(tabs)/routines');
+      return;
+    }
+    if (activeWorkout) {
+      useAlertStore.getState().showAlert(
+        'Workout in Progress',
+        'You already have an active workout.',
+        [
+          { text: 'OK', style: 'cancel' },
+          { text: 'Go to Active', onPress: () => router.push('/workout/active') },
+        ]
+      );
+      return;
+    }
+    try {
+      await startWorkout(upNext.id);
+      router.push('/workout/active');
+    } catch (e) {
+      useAlertStore.getState().showAlert('Error', 'Failed to start workout');
+    }
+  };
+
   const handleSaveWeight = async () => {
     if (!weightInput) return;
     if (isAfter(startOfDay(selectedDate), startOfDay(new Date()))) {
@@ -720,9 +349,9 @@ export default function Dashboard() {
     });
 
     return (
-      <View style={styles.calendarGrid}>
+      <View style={ds.calendarGrid}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
-          <Text key={idx} style={[styles.calendarDayLabel, { color: colors.text.tertiary }]}>{d}</Text>
+          <Text key={idx} style={[ds.calendarDayLabel, { color: colors.text.tertiary }]}>{d}</Text>
         ))}
         {days.map((day, idx) => {
           const isSelected = isSameDay(day, selectedDate);
@@ -735,34 +364,26 @@ export default function Dashboard() {
               key={idx}
               disabled={isFuture}
               style={[
-                styles.calendarDay,
+                ds.calendarDay,
                 isSelected && { backgroundColor: colors.accent.primary },
                 isFuture && { opacity: 0.3 }
               ]}
               onPress={() => setSelectedDate(day)}
             >
               <Text style={[
-                styles.calendarDayText,
-                { color: isCurrentMonth ? colors.text.primary : colors.text.disabled },
-                isSelected && { color: 'white' },
-                isFuture && { color: colors.text.disabled }
+                ds.calendarDayText,
+                { color: isCurrentMonth ? colors.text.primary : colors.text.tertiary },
+                isSelected && { color: colors.text.inverse },
               ]}>
                 {format(day, 'd')}
               </Text>
               {measurement && (
-                <View style={[
-                  styles.calendarWeightTag,
-                  {
-                    backgroundColor: isSelected ? 'rgba(255,255,255,0.3)' : colors.accent.success + '15',
-                    borderColor: isSelected ? 'white' : colors.accent.success + '30',
-                    borderWidth: 1
-                  }
-                ]}>
+                <View style={[ds.calendarWeightTag, { backgroundColor: isSelected ? 'transparent' : colors.tint.accentBg }]}>
                   <Text
                     numberOfLines={1}
                     style={[
-                      styles.calendarWeightText,
-                      { color: isSelected ? 'white' : colors.accent.success }
+                      ds.calendarWeightText,
+                      { color: isSelected ? colors.text.inverse : colors.tint.accentText }
                     ]}
                   >
                     W {measurement.weight}
@@ -777,312 +398,282 @@ export default function Dashboard() {
   };
 
   return (
-      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
-      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
-
+      <View style={[ds.container, { backgroundColor: colors.background.primary }]}>
       <TourHighlightWrapper isActive={isTourVisible && tourStep === 1} borderRadius={40}>
         <DashboardHeader user={user} streak={streak} greeting={greeting()} />
       </TourHighlightWrapper>
 
       <ScrollView
         ref={scrollViewRef}
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        style={ds.scrollView}
+        contentContainerStyle={ds.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent.primary} />}
         showsVerticalScrollIndicator={false}
       >
         {/* Active Session Callout */}
         {activeWorkout && (
           <TouchableOpacity
-            style={styles.activeWorkoutCard}
+            style={[ds.activeCard, { backgroundColor: colors.tint.accentBg, borderColor: colors.tint.accentBorder }]}
             onPress={() => router.push('/workout/active')}
+            activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={[colors.accent.primary, colors.accent.secondary]}
-              style={styles.activeGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <View style={styles.activeWorkoutContent}>
-                <View style={[styles.activeIconCircle, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-                  <Ionicons name="barbell" size={24} color="white" />
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: 'white', fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] }}>
-                      {elapsedTime}
-                    </Text>
-                    <View style={styles.liveBadge}>
-                      <Animated.View
-                        style={[
-                          styles.liveDot,
-                          {
-                            opacity: pulseAnim || 1
-                          }
-                        ]}
-                      />
-                      <Text style={styles.liveText}>LIVE</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.activeRoutine} numberOfLines={1}>{activeWorkout.routineName}</Text>
-                  <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '500' }}>
-                    Tap to resume workout
-                  </Text>
-                </View>
-
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: 'white',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <Ionicons name="play" size={20} color={colors.accent.primary} style={{ marginLeft: 3 }} />
+            <View style={[ds.iconTile, { backgroundColor: colors.accent.primary }]}>
+              <Ionicons name="barbell" size={22} color={colors.tint.onAccent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[ds.activeTime, { color: colors.tint.accentText }]}>{elapsedTime}</Text>
+                <View style={[ds.liveBadge, { backgroundColor: colors.accent.primary }]}>
+                  <Animated.View style={[ds.liveDot, { backgroundColor: colors.tint.onAccent, opacity: pulseAnim || 1 }]} />
+                  <Text style={[ds.liveText, { color: colors.tint.onAccent }]}>LIVE</Text>
                 </View>
               </View>
-
-              {/* Background abstract shapes for premium feel */}
-              <View style={{
-                position: 'absolute',
-                top: -30,
-                right: -30,
-                width: 100,
-                height: 100,
-                borderRadius: 50,
-                backgroundColor: 'rgba(255,255,255,0.1)',
-              }} />
-              <View style={{
-                position: 'absolute',
-                bottom: -20,
-                left: -20,
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                backgroundColor: 'rgba(255,255,255,0.05)',
-              }} />
-            </LinearGradient>
+              <Text style={[ds.cardTitle, { color: colors.text.primary }]} numberOfLines={1}>{activeWorkout.routineName}</Text>
+              <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Tap to resume workout</Text>
+            </View>
+            <Ionicons name="play-circle" size={36} color={colors.accent.primary} />
           </TouchableOpacity>
         )}
 
-        {/* Statistics and Insights Section */}
-
-        {/* Calorie Calculator Promo Banner */}
+        {/* Calorie calculator prompt (until goals are set) */}
         {!hasUsedCalculator && (
-          <View style={{ marginBottom: 24, paddingHorizontal: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accent.primary, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, alignSelf: 'flex-start', marginBottom: -10, zIndex: 2, marginLeft: 16 }}>
-              <Ionicons name="sparkles" size={12} color="white" />
-              <Text style={{ color: 'white', fontSize: 10, fontWeight: '800', marginLeft: 4, textTransform: 'uppercase' }}>Action Required</Text>
+          <TouchableOpacity
+            style={[ds.row, { backgroundColor: colors.background.card, borderColor: colors.tint.accentBorder }]}
+            onPress={() => setShowCalculator(true)}
+          >
+            <View style={[ds.iconTile, { backgroundColor: colors.tint.accentBg }]}>
+              <Ionicons name="calculator-outline" size={20} color={colors.tint.accentText} />
             </View>
-            <TouchableOpacity
-              style={[{
-                flexDirection: 'row', alignItems: 'center', padding: 16, paddingTop: 20, borderRadius: 20, 
-                borderWidth: 1, gap: 14,
-                backgroundColor: colors.background.card, borderColor: colors.accent.primary + '50',
-                ...shadows.sm
-              }]}
-              onPress={() => setShowCalculator(true)}
-            >
-              <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent.primary + '15' }}>
-                <Ionicons name="calculator-outline" size={20} color={colors.accent.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text.primary, fontWeight: '800', fontSize: 15 }}>Set Your Calories</Text>
-                <Text style={{ color: colors.text.tertiary, fontWeight: '500', fontSize: 12, marginTop: 2 }}>Use it here to test your calorie requirements and set it for the whole application.</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.text.disabled} />
-            </TouchableOpacity>
-          </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[ds.rowTitle, { color: colors.text.primary }]}>Set your daily calories</Text>
+              <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Takes a minute and sets goals across the app</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
         )}
 
         {hasUsedCalculator && showCalcSuccessMessage && (
-          <View style={{ marginBottom: 24, padding: 16, borderRadius: 16, backgroundColor: colors.accent.success + '15', borderWidth: 1, borderColor: colors.accent.success + '30', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Ionicons name="checkmark-circle" size={24} color={colors.accent.success} />
+          <View style={[ds.row, { backgroundColor: colors.tint.accentBg, borderColor: colors.tint.accentBorder }]}>
+            <Ionicons name="checkmark-circle" size={22} color={colors.tint.accentText} />
             <Text style={{ color: colors.text.primary, fontSize: 13, flex: 1, fontWeight: '500' }}>
-              Goals set! If you ever need to use it again, you can find it in the Profile page.
+              Goals set. You can change them any time in Profile.
             </Text>
           </View>
         )}
 
-        {/* Main Stats Row */}
-        <TourHighlightWrapper isActive={isTourVisible && tourStep === 2} borderRadius={24}>
-          <View style={styles.statsRow}>
-          {/* Nutrition Summary */}
-          <TouchableOpacity
-            style={[styles.mainCard, { backgroundColor: colors.background.card, flex: 1.2 }]}
-            onPress={() => router.push('/(tabs)/nutrition')}
-          >
-            <View style={styles.cardHeader}>
-              <Text style={[styles.cardTitle, { color: colors.text.secondary }]}>NUTRITION</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.text.tertiary} />
+        {/* Up next hero */}
+        <View onLayout={e => { sectionY.current[4] = e.nativeEvent.layout.y; }}>
+        <TourHighlightWrapper isActive={isTourVisible && tourStep === 4} borderRadius={30}>
+          <View style={[ds.hero, { backgroundColor: colors.accent.primary }]}>
+            <View style={[ds.heroCircle, { width: 220, height: 220, right: -60, top: -50, backgroundColor: '#FFFFFF' }]} />
+            <View style={[ds.heroCircle, { width: 144, height: 144, right: -22, top: -12, backgroundColor: colors.tint.onAccent }]} />
+            <View style={[ds.heroCircle, { width: 72, height: 72, right: 14, top: 24, backgroundColor: colors.tint.onAccent }]} />
+            <Ionicons name="barbell-outline" size={64} color={colors.tint.onAccent} style={{ position: 'absolute', right: 18, top: 28 }} />
+            <View style={[ds.heroTag, { backgroundColor: colors.tint.onAccent }]}>
+              <Text style={[ds.heroTagText, { color: colors.accent.primary }]}>{upNext ? 'UP NEXT' : 'GET STARTED'}</Text>
             </View>
-            <View style={styles.calorieInfo}>
-              <Text style={[styles.calorieMain, { color: colors.text.primary }]}>
-                {Math.round(totals.calories)}
-              </Text>
-              <Text style={[styles.calorieGoal, { color: colors.text.tertiary }]}>
-                / {user?.calorieGoal || 2000} kcal
-              </Text>
+            <Text style={[ds.heroTitle, { color: colors.tint.onAccent }]} numberOfLines={2}>
+              {upNext ? upNext.name : 'Your first workout'}
+            </Text>
+            <Text style={[ds.heroSub, { color: colors.tint.heroSub }]} numberOfLines={1}>
+              {upNext
+                ? upNext.exercises.map(e => e.exercise?.name).filter(Boolean).slice(0, 3).join(' · ') || 'No exercises yet'
+                : 'Pick a routine or a ready-made program'}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 }}>
+              <TouchableOpacity
+                style={[ds.heroBtn, { backgroundColor: colors.tint.onAccent }]}
+                onPress={handleStartUpNext}
+              >
+                <Ionicons name={upNext ? 'play' : 'add'} size={16} color={colors.accent.primary} />
+                <Text style={[ds.heroBtnText, { color: colors.accent.primary }]}>{upNext ? 'Start workout' : 'Choose a routine'}</Text>
+              </TouchableOpacity>
+              {upNext && (
+                <TouchableOpacity
+                  style={ds.heroMetaBtn}
+                  onPress={() => router.push('/(tabs)/routines')}
+                  accessibilityLabel="Choose another routine"
+                >
+                  <Text style={[ds.heroMeta, { color: colors.tint.heroSub }]}>
+                    {upNext.exercises.length} exercise{upNext.exercises.length === 1 ? '' : 's'}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={14} color={colors.tint.heroSub} />
+                </TouchableOpacity>
+              )}
             </View>
+          </View>
+        </TourHighlightWrapper>
+        </View>
 
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${calorieProgress * 100}%`,
-                    backgroundColor: colors.accent.secondary
-                  }
-                ]}
-              />
-            </View>
-
-            <View style={styles.macroRow}>
-              <View style={styles.macroItem}>
-                <View style={[styles.macroDot, { backgroundColor: colors.nutrition.protein }]} />
-                <Text style={[styles.macroText, { color: colors.text.tertiary }]}>{Math.round(totals.protein)}g</Text>
+        {/* This week */}
+        <View style={[ds.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+          <View style={ds.cardHeader}>
+            <Text style={[ds.rowTitle, { color: colors.text.primary }]}>This week</Text>
+            <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>
+              {daysTrained} day{daysTrained === 1 ? '' : 's'} trained · Best streak {streak.longest}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {weekStrip.map(d => (
+              <View key={d.key} style={{ alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: d.isToday ? '700' : '500', color: d.isToday ? colors.tint.accentText : colors.text.tertiary }}>
+                  {d.label}
+                </Text>
+                <View
+                  style={[
+                    ds.dayDot,
+                    d.done
+                      ? { backgroundColor: colors.accent.primary }
+                      : d.isUpcoming
+                        ? { backgroundColor: colors.background.elevated }
+                        : { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.text.tertiary },
+                  ]}
+                >
+                  {d.done && <Ionicons name="checkmark" size={18} color={colors.tint.onAccent} />}
+                </View>
               </View>
-              <View style={styles.macroItem}>
-                <View style={[styles.macroDot, { backgroundColor: colors.nutrition.carbs }]} />
-                <Text style={[styles.macroText, { color: colors.text.tertiary }]}>{Math.round(totals.carbs)}g</Text>
-              </View>
-              <View style={styles.macroItem}>
-                <View style={[styles.macroDot, { backgroundColor: colors.nutrition.fats }]} />
-                <Text style={[styles.macroText, { color: colors.text.tertiary }]}>{Math.round(totals.fats)}g</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          {/* Last Workout Box */}
-          <View style={{ gap: spacing.md, flex: 1 }}>
-            <TouchableOpacity
-              style={[styles.smallCard, { backgroundColor: colors.background.card }]}
-              onPress={() => router.push('/(tabs)/history')}
-            >
-              <Ionicons name="barbell" size={24} color={colors.accent.primary} style={{ marginBottom: 4 }} />
-              <Text style={[styles.smallLabel, { color: colors.text.tertiary }]}>Last Lift</Text>
-              <Text style={[styles.smallValue, { color: colors.text.primary }]} numberOfLines={1}>
-                {lastWorkout?.routineName || 'None'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.smallCard, { backgroundColor: colors.background.card }]}
-              onPress={() => setShowWeightLog(true)}
-            >
-              <Ionicons name="speedometer" size={24} color={colors.accent.success} style={{ marginBottom: 4 }} />
-              <Text style={[styles.smallLabel, { color: colors.text.tertiary }]}>Weight Monitor</Text>
-              <Text style={[styles.smallValue, { color: colors.text.primary }]}>
-                {latestWeight} kg
-              </Text>
-            </TouchableOpacity>
+            ))}
           </View>
         </View>
+
+        {/* Nutrition + quick stats */}
+        <View onLayout={e => { sectionY.current[2] = e.nativeEvent.layout.y; }}>
+        <TourHighlightWrapper isActive={isTourVisible && tourStep === 2} borderRadius={24}>
+          <View style={{ gap: 12 }}>
+            <TouchableOpacity
+              style={[ds.card, ds.nutritionCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+              onPress={() => router.push('/(tabs)/nutrition')}
+              activeOpacity={0.85}
+            >
+              <View style={{ width: 92, height: 92 }}>
+                <Svg width={92} height={92} viewBox="0 0 92 92">
+                  <Circle cx={46} cy={46} r={38} stroke={colors.border.primary} strokeWidth={10} fill="none" />
+                  <Circle
+                    cx={46} cy={46} r={38}
+                    stroke={colors.accent.primary} strokeWidth={10} fill="none" strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 38}`}
+                    strokeDashoffset={2 * Math.PI * 38 * (1 - Math.max(calorieProgress, 0.02))}
+                    transform="rotate(-90 46 46)"
+                  />
+                </Svg>
+                <View style={ds.ringCenter}>
+                  <Text style={[ds.ringValue, { color: colors.text.primary }]}>{Math.round(totals.calories)}</Text>
+                  <Text style={{ fontSize: 11, color: colors.text.tertiary }}>of {(user?.calorieGoal || 2000).toLocaleString()}</Text>
+                </View>
+              </View>
+              <View style={{ flex: 1, gap: 9 }}>
+                <View style={ds.cardHeaderTight}>
+                  <Text style={[ds.rowTitle, { color: colors.text.primary }]}>Nutrition</Text>
+                  <TouchableOpacity onPress={() => router.push('/nutrition/add')} hitSlop={{ top: 14, bottom: 10, left: 14, right: 14 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.tint.accentText }}>+ Log meal</Text>
+                  </TouchableOpacity>
+                </View>
+                {[
+                  { label: 'Protein', value: totals.protein, goal: user?.targetProtein, color: colors.nutrition.protein },
+                  { label: 'Carbs', value: totals.carbs, goal: user?.targetCarbs, color: colors.nutrition.carbs },
+                  { label: 'Fats', value: totals.fats, goal: user?.targetFats, color: colors.nutrition.fats },
+                ].map(m => (
+                  <View key={m.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: m.color }} />
+                    <Text style={{ flex: 1, fontSize: 13, color: colors.text.tertiary }}>{m.label}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.primary }}>
+                      {Math.round(m.value)}{m.goal ? ` / ${Math.round(m.goal)}g` : 'g'}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity
+                style={[ds.card, ds.tile, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                onPress={() => router.push('/(tabs)/history')}
+              >
+                <View style={[ds.iconTile, { backgroundColor: colors.tint.accentBg }]}>
+                  <Ionicons name="trending-up" size={20} color={colors.tint.accentText} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Last lift</Text>
+                  <Text style={[ds.tileValue, { color: colors.text.primary }]} numberOfLines={1}>{lastWorkout?.routineName || 'None yet'}</Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[ds.card, ds.tile, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                onPress={() => setShowWeightLog(true)}
+              >
+                <View style={[ds.iconTile, { backgroundColor: colors.tint.blueBg }]}>
+                  <Ionicons name="scale-outline" size={20} color={colors.tint.blueText} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Weight</Text>
+                  <Text style={[ds.tileValue, { color: colors.text.primary }]}>{latestWeight} kg</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
         </TourHighlightWrapper>
+        </View>
 
-
-
-        {/* Muscle Visualizer Widget - Stats reflect DONE sessions only */}
+        {/* Body map */}
+        <View onLayout={e => { sectionY.current[3] = e.nativeEvent.layout.y; }}>
         <TourHighlightWrapper isActive={isTourVisible && tourStep === 3} borderRadius={24}>
           <MuscleVisualizerCard
-            muscleData={muscleStore.muscleData} 
+            muscleData={muscleStore.muscleData}
             loading={muscleLoading}
             onPress={() => router.push('/muscles' as any)}
             todaysExercises={muscleStore.todaysExercises}
           />
         </TourHighlightWrapper>
-
-        {/* Action Buttons */}
-        <TourHighlightWrapper isActive={isTourVisible && tourStep === 4} borderRadius={20}>
-          <View style={styles.actionGrid}>
-
-          <TouchableOpacity
-            style={[styles.heroActionBtn, { backgroundColor: colors.background.card }]}
-            onPress={() => {
-              router.push('/(tabs)/routines');
-              if (isTourVisible && tourStep === 4) {
-                setTimeout(() => handleStepChange(5), 400);
-              }
-            }}
-          >
-            <View style={[styles.actionIconContainer, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}>
-              <Ionicons name="barbell" size={24} color="#3B82F6" />
-            </View>
-            <View>
-              <Text style={[styles.actionBtnLabel, { color: colors.text.primary, fontSize: 14 }]}>Start Workout</Text>
-              <Text style={{ color: colors.text.tertiary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>
-                 Pick a routine
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.heroActionBtn, { backgroundColor: colors.background.card }]}
-            onPress={() => router.push('/nutrition/add')}
-          >
-            <View style={[styles.actionIconContainer, { backgroundColor: 'rgba(236, 72, 153, 0.12)' }]}>
-              <Ionicons name="restaurant" size={24} color="#EC4899" />
-            </View>
-            <View>
-              <Text style={[styles.actionBtnLabel, { color: colors.text.primary, fontSize: 14 }]}>Log Meal</Text>
-              <Text style={{ color: colors.text.tertiary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>
-                 Track calories
-              </Text>
-            </View>
-          </TouchableOpacity>
         </View>
-        </TourHighlightWrapper>
 
         {/* Recent Activity Feed */}
+        <View onLayout={e => { sectionY.current[5] = e.nativeEvent.layout.y; }}>
         <TourHighlightWrapper isActive={isTourVisible && tourStep === 5} borderRadius={24}>
-          <View style={styles.activityFeed}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Progress Feed</Text>
-            <TouchableOpacity onPress={() => router.push('/(tabs)/history')}>
-              <Text style={{ color: colors.accent.primary, fontWeight: '600' }}>See All</Text>
-            </TouchableOpacity>
-          </View>
-
-          {history.slice(0, 7).map((log, idx) => (
-            <TouchableOpacity
-              key={log.id}
-              style={[styles.activityItem, { borderBottomColor: colors.border.secondary }]}
-              onPress={() => router.push({ pathname: '/workout/summary', params: { id: log.id } })}
-            >
-              <View style={[styles.activityIconBox, { backgroundColor: idx % 2 === 0 ? colors.accent.primary + '10' : colors.accent.secondary + '10' }]}>
-                <Ionicons
-                  name={idx % 2 === 0 ? "fitness" : "flame"}
-                  size={20}
-                  color={idx % 2 === 0 ? colors.accent.primary : colors.accent.secondary}
-                />
-              </View>
-              <View style={styles.activityInfo}>
-                <Text style={[styles.activityName, { color: colors.text.primary }]}>
-                  {log.routineName || 'Quick Workout'}
-                </Text>
-                <Text style={[styles.activityMeta, { color: colors.text.tertiary }]}>
-                  {format(new Date(log.date), 'EEEE • h:mm a')}
-                </Text>
-              </View>
-              <View style={styles.activityStats}>
-                <Text style={[styles.activityVolume, { color: colors.text.primary }]}>
-                  {((log.volume || 0) / 1000).toFixed(1)}k kg
-                </Text>
-                <Text style={[styles.activityDuration, { color: colors.text.tertiary }]}>
-                  {log.duration}m
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-
-          {history.length === 0 && (
-            <View style={styles.emptyActivity}>
-              <Ionicons name="calendar-outline" size={48} color={colors.text.disabled} />
-              <Text style={{ color: colors.text.disabled, marginTop: 12 }}>No recent activity found</Text>
+          <View style={[ds.card, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+            <View style={ds.feedHeader}>
+              <Text style={[ds.sectionTitle, { color: colors.text.primary }]}>Progress feed</Text>
+              <TouchableOpacity onPress={() => router.push('/(tabs)/history')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                <Text style={{ color: colors.tint.accentText, fontSize: 13, fontWeight: '600' }}>See all</Text>
+              </TouchableOpacity>
             </View>
-          )}
-        </View>
+
+            {history.slice(0, 7).map((log, idx) => (
+              <TouchableOpacity
+                key={log.id}
+                style={[ds.feedRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border.primary }]}
+                onPress={() => router.push({ pathname: '/workout/summary', params: { id: log.id } })}
+              >
+                <View style={[ds.iconTile, { backgroundColor: colors.tint.accentBg }]}>
+                  <Ionicons name="barbell" size={20} color={colors.tint.accentText} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[ds.rowTitle, { color: colors.text.primary }]} numberOfLines={1}>
+                    {log.routineName || 'Quick Workout'}
+                  </Text>
+                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>
+                    {format(new Date(log.date), 'EEEE • h:mm a')}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[ds.feedValue, { color: colors.text.primary }]}>
+                    {Math.round(log.volume || 0).toLocaleString()} kg
+                  </Text>
+                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>{log.duration}m</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+
+            {history.length === 0 && (
+              <View style={ds.feedEmpty}>
+                <View style={[ds.iconTile, { backgroundColor: colors.background.elevated }]}>
+                  <Ionicons name="calendar-outline" size={20} color={colors.text.tertiary} />
+                </View>
+                <Text style={{ color: colors.text.tertiary, fontSize: 13 }}>No recent activity found</Text>
+              </View>
+            )}
+          </View>
         </TourHighlightWrapper>
+        </View>
 
 
       </ScrollView>
@@ -1094,56 +685,61 @@ export default function Dashboard() {
         transparent={true}
         onRequestClose={() => setShowWeightLog(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.background.primary }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text.primary }]}>Log Weight</Text>
-              <TouchableOpacity onPress={() => setShowWeightLog(false)}>
-                <Ionicons name="close" size={28} color={colors.text.secondary} />
+        <View style={ds.modalOverlay}>
+          <View style={[ds.sheet, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+            <View style={ds.sheetHeader}>
+              <Text style={[ds.sheetTitle, { color: colors.text.primary }]}>Log weight</Text>
+              <TouchableOpacity
+                onPress={() => setShowWeightLog(false)}
+                style={[ds.roundBtn, { backgroundColor: colors.background.elevated }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={22} color={colors.text.secondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <View style={styles.calendarWrapper}>
-                <View style={styles.calendarHeader}>
-                  <Text style={[styles.monthText, { color: colors.text.primary }]}>
-                    {format(selectedDate, 'MMMM yyyy')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 16 }}>
-                    <TouchableOpacity onPress={() => setSelectedDate(subMonths(selectedDate, 1))}>
-                      <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => setSelectedDate(addMonths(selectedDate, 1))}>
-                      <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                {renderCalendar()}
-              </View>
-
-              <View style={styles.weightInputSection}>
-                <Text style={[styles.inputLabel, { color: colors.text.tertiary }]}>
-                  Weight for {format(selectedDate, 'MMM d, yyyy')}
+              <View style={ds.calendarHeader}>
+                <Text style={[ds.sectionTitle, { color: colors.text.primary }]}>
+                  {format(selectedDate, 'MMMM yyyy')}
                 </Text>
-                <View style={styles.inputContainer}>
-                  <TextInput
-                    style={[styles.weightInput, { color: colors.text.primary, borderBottomColor: colors.accent.primary }]}
-                    placeholder="00.0"
-                    placeholderTextColor={colors.text.disabled}
-                    keyboardType="numeric"
-                    value={weightInput}
-                    onChangeText={setWeightInput}
-                    autoFocus
-                  />
-                  <Text style={[styles.unitLabel, { color: colors.text.tertiary }]}>kg</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedDate(subMonths(selectedDate, 1))}
+                    style={[ds.roundBtn, { backgroundColor: colors.background.elevated }]}
+                    accessibilityLabel="Previous month"
+                  >
+                    <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setSelectedDate(addMonths(selectedDate, 1))}
+                    style={[ds.roundBtn, { backgroundColor: colors.background.elevated }]}
+                    accessibilityLabel="Next month"
+                  >
+                    <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
+                  </TouchableOpacity>
                 </View>
               </View>
+              {renderCalendar()}
 
-              <TouchableOpacity
-                style={[styles.saveBtn, { backgroundColor: colors.accent.primary }]}
-                onPress={handleSaveWeight}
-              >
-                <Text style={styles.saveBtnText}>Save Measurement</Text>
+              <Text style={[ds.inputLabel, { color: colors.text.tertiary }]}>
+                Weight for {format(selectedDate, 'MMM d, yyyy')}
+              </Text>
+              <View style={[ds.inputBox, { backgroundColor: colors.background.elevated, borderColor: colors.border.primary }]}>
+                <TextInput
+                  style={[ds.weightInput, { color: colors.text.primary }]}
+                  placeholder="00.0"
+                  placeholderTextColor={colors.text.disabled}
+                  keyboardType="numeric"
+                  value={weightInput}
+                  onChangeText={setWeightInput}
+                  autoFocus
+                />
+                <Text style={{ color: colors.text.tertiary, fontSize: 18, fontWeight: '600' }}>kg</Text>
+              </View>
+
+              <TouchableOpacity style={[ds.saveBtn, { backgroundColor: colors.accent.primary }]} onPress={handleSaveWeight}>
+                <Text style={{ color: colors.text.inverse, fontSize: 16, fontWeight: '700' }}>Save measurement</Text>
               </TouchableOpacity>
               <View style={{ height: 40 }} />
             </ScrollView>
@@ -1211,3 +807,59 @@ export default function Dashboard() {
       </View>
   );
 }
+
+const ds = StyleSheet.create({
+  container: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 32, gap: 14 },
+  card: { borderWidth: 1, borderRadius: 24, padding: 16 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
+  cardHeaderTight: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  cardTitle: { fontSize: 16, fontWeight: '700', marginTop: 2 },
+  cardSub: { fontSize: 12, marginTop: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 20, padding: 14 },
+  rowTitle: { fontSize: 15, fontWeight: '600' },
+  iconTile: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  activeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 24, padding: 14 },
+  activeTime: { fontFamily: fonts.heading, fontSize: 22, fontVariant: ['tabular-nums'] },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  liveText: { fontSize: 10, fontWeight: '800' },
+  hero: { borderRadius: 30, padding: 20, overflow: 'hidden' },
+  heroCircle: { position: 'absolute', borderRadius: 999, opacity: 0.12 },
+  heroTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  heroTagText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  heroTitle: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, marginTop: 12, marginRight: 80 },
+  heroSub: { fontSize: 14, fontWeight: '500', marginTop: 2, marginRight: 80 },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 22, borderRadius: 24 },
+  heroBtnText: { fontSize: 16, fontWeight: '600' },
+  heroMetaBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 48 },
+  heroMeta: { fontSize: 13, fontWeight: '600' },
+  dayDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  nutritionCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  ringValue: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 26 },
+  tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22 },
+  tileValue: { fontSize: 16, fontWeight: '700' },
+  sectionTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
+  feedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  feedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  feedValue: { fontSize: 14, fontWeight: '700' },
+  feedEmpty: { alignItems: 'center', gap: 10, paddingVertical: 24 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: { height: '80%', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 20, paddingTop: 20 },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  sheetTitle: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30 },
+  roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 20 },
+  calendarDayLabel: { width: '14.28%', textAlign: 'center', fontSize: 12, fontWeight: '600', marginBottom: 8 },
+  calendarDay: { width: '14.28%', height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 14, marginBottom: 4 },
+  calendarDayText: { fontSize: 14, fontWeight: '600' },
+  calendarWeightTag: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, marginTop: 2 },
+  calendarWeightText: { fontSize: 9, fontWeight: '700' },
+  inputLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8 },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, marginBottom: 16 },
+  weightInput: { flex: 1, fontFamily: fonts.heading, fontSize: 34, paddingVertical: 10 },
+  saveBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+});
