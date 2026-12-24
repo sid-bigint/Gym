@@ -15,3 +15,4 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 .env*.local
+builds/

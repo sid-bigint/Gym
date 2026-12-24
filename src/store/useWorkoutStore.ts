@@ -172,6 +172,8 @@ interface WorkoutState {
     deleteExercise: (id: number) => Promise<void>;
 
     saveWorkoutLog: (routineId: number | null, routineName: string, duration: number, notes: string, sets: any[], customDate?: Date) => Promise<number>;
+    /** Refreshes history and streak, and hands out XP and badges. Runs after the workout is already stored. */
+    afterWorkoutSaved: (minutes: number, volume: number) => Promise<void>;
     deleteWorkoutLog: (id: number) => Promise<void>;
 
     startWorkout: (routineId: number | null) => Promise<void>;
@@ -382,31 +384,24 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
                     })),
             });
 
-            const refreshedHistory = await get().getWorkoutHistory(10);
-            await get().loadStreak();
-            set({ history: refreshedHistory });
-            CloudSyncService.scheduleBackup('workout-saved');
-
-            // Gamification
-            try {
-                const { GamificationService } = require('../services/GamificationService');
-                let totalVolume = 0;
-                sets.forEach(s => {
-                    totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
-                });
-                await GamificationService.evaluateWorkoutBadges(
-                    { duration: safeDuration / 60, volume: totalVolume },
-                    refreshedHistory.length
-                );
-            } catch (e) {
-                console.warn("Gamification failed", e);
-            }
+            // The workout is stored now. Lists, streak and badges follow on their own, so none of them can keep the user waiting.
+            const volume = sets.reduce((sum, x) => sum + (Number(x.weight) || 0) * (Number(x.reps) || 0), 0);
+            get().afterWorkoutSaved(safeDuration / 60, volume).catch(e => console.warn('Could not update streak and badges', e));
 
             return sessionId;
         } catch (e) {
             console.error("Failed to save workout session", e);
             throw e;
         }
+    },
+
+    afterWorkoutSaved: async (minutes, volume) => {
+        CloudSyncService.scheduleBackup('workout-saved');
+        const history = await get().getWorkoutHistory(10);
+        set({ history });
+        await get().loadStreak();
+        const { GamificationService } = require('../services/GamificationService');
+        await GamificationService.evaluateWorkoutBadges({ duration: minutes, volume }, history.length);
     },
 
     startWorkout: async (routineId) => {

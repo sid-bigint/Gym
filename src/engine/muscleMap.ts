@@ -229,7 +229,7 @@ export function todayTip<T extends EngineExercise>(map: MuscleMap<T>, now = Date
     }
     if (options.some(o => o.ready)) return { title: 'You are on track', detail: 'The muscles that are rested had enough this week.', region: null };
     const soonest = Math.min(...options.map(o => Math.max(...REGIONS[o.region].muscles.slice(0, 2).map(m => map[m].readyAt ?? now))));
-    return { title: 'Take it easy today', detail: `Everything is still resting. Next up: ${readyText(soonest, now).toLowerCase().replace(/^(sun|mon|tue|wed|thu|fri|sat)/, d => d[0].toUpperCase() + d.slice(1))}.`, region: null };
+    return { title: 'Take it easy today', detail: `Your big muscles are still resting. Next up: ${readyText(soonest, now).toLowerCase().replace(/^(sun|mon|tue|wed|thu|fri|sat)/, d => d[0].toUpperCase() + d.slice(1))}.`, region: null };
 }
 
 /** The workout that trains a region the most, for the "Start" button. */
