@@ -51,7 +51,7 @@ function SyncIndicator() {
 export function DashboardHeader({ user, streak, greeting }: DashboardHeaderProps) {
     const { colors, colorScheme } = useTheme();
     const [showLevelInfo, setShowLevelInfo] = React.useState(false);
-    const firstName = user?.name?.split(' ')[0] || 'Athlete';
+    const firstName = user?.name?.trim().split(' ')[0] || 'Athlete';
 
     return (
         <View style={styles.header}>

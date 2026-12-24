@@ -282,6 +282,7 @@ export default function OnboardingScreen() {
 
             const finalProfile = {
                 ...formData,
+                name: formData.name.trim(),
                 age: Number(formData.age) || 25,
                 height: Math.round(finalHeight),
                 weight: Math.round(finalWeight * 10) / 10,
@@ -620,9 +621,9 @@ export default function OnboardingScreen() {
                                 </TouchableOpacity>
                             )}
                             <TouchableOpacity 
-                                style={[s.btnNext, (!formData.name && step === 2) && { opacity: 0.5 }]} 
+                                style={[s.btnNext, (!formData.name.trim() && step === 2) && { opacity: 0.5 }]} 
                                 onPress={handleNext}
-                                disabled={!formData.name && step === 2}
+                                disabled={!formData.name.trim() && step === 2}
                             >
                                 <Text style={s.btnNextText}>{step === 6 ? "Finish" : "Next"}</Text>
                                 <Ionicons name={step === 6 ? "checkmark-done" : "arrow-forward"} size={20} color={colors.text.inverse} />
