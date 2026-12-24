@@ -1,3 +1,4 @@
+import { KeyboardAvoider } from '../../src/components/KeyboardAvoider';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, Modal, TextInput } from 'react-native';
 import { router } from 'expo-router';
@@ -12,11 +13,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { fonts } from '../../src/constants/theme';
 import Svg, { Circle } from 'react-native-svg';
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, isSameMonth, addMonths, subMonths, isAfter, startOfDay } from 'date-fns';
-import { MuscleVisualizerCard } from '../../src/components/MuscleVisualizerCard';
-import useMuscleStore from '../../src/store/useMuscleStore';
-import MuscleRepository from '../../src/repositories/MuscleRepository';
+import { HomeBodyCard } from '../../src/components/body/cards';
+import { useWorkoutStart } from '../../src/components/workout/WorkoutPreview';
+import { reloadMuscleMap } from '../../src/store/useMuscleMap';
 import { useAuthStore } from '../../src/store/useAuthStore';
-import { useAlertStore } from '../../src/store/useAlertStore';
 import { DashboardHeader } from '../../src/components/dashboard/DashboardHeader';
 import { TutorialOverlay } from '../../src/components/dashboard/TutorialOverlay';
 import { DASHBOARD_TOUR_STEPS } from '../../src/components/dashboard/DashboardTutorialOverlay';
@@ -27,62 +27,11 @@ import { CalorieCalculator } from '../../src/components/CalorieCalculator';
 export default function Dashboard() {
   const { user, loadUser } = useUserStore();
   const { totals, loadLogs: loadNutrition } = useNutritionStore();
-  const { activeWorkout, history, streak, loadRoutines: loadWorkouts, loadHistory, loadStreak, exercises, routines, startWorkout } = useWorkoutStore();
+  const { activeWorkout, history, streak, loadRoutines: loadWorkouts, loadHistory, loadStreak, routines } = useWorkoutStore();
   const { measurements, loadMeasurements, addMeasurement } = useProgressStore();
   const notebookItems = useNotesStore((s) => s.items);
   const { user: authUser } = useAuthStore();
-  const muscleStore = useMuscleStore();
-  const { getMuscleGroupsForExercise } = require('@/services/muscleCalculationService');
-  
-  const liveMuscleData = React.useMemo(() => {
-    // Start with persisted data from the store
-    const merged = new Map(muscleStore.muscleData);
-
-    // Apply weekly baseline colors (faded) for muscles worked recently but not today
-    muscleStore.weeklyData.forEach((volumes: number[], muscle: any) => {
-        const weeklyVolume = volumes.reduce((a, b) => a + b, 0);
-        if (weeklyVolume > 0 && !merged.has(muscle)) {
-            const intensity = Math.min(10, weeklyVolume / 100);
-            merged.set(muscle, {
-                group: muscle, volume: 0, setCount: 0, repCount: 0, 
-                intensity, 
-                soreness: 0, recoveryStatus: 'FRESH', 
-                lastTrainedDate: new Date().toISOString(), restDaysSince: 0, 
-                color: muscleStore.getMuscleColor(muscle, intensity, 0)
-            });
-        }
-    });
-
-    // Add LIVE data from the current active workout session (immediate feedback)
-    if (activeWorkout?.activeSets && activeWorkout.activeSets.length > 0) {
-        const completedSets = activeWorkout.activeSets.filter((s: any) => s.completed && Number(s.reps) > 0);
-        
-        completedSets.forEach((setData: any) => {
-            const ex = exercises.find((e: any) => e.id === setData.exerciseId);
-            const muscles = getMuscleGroupsForExercise(setData.exerciseName || ex?.name || '', ex?.muscleGroup || '');
-            const volume = (Number(setData.weight) || 0) * (Number(setData.reps) || 0);
-            
-            muscles.forEach((muscle: any) => {
-                const existing = merged.get(muscle) || {
-                    group: muscle, volume: 0, setCount: 0, repCount: 0, intensity: 0, soreness: 0,
-                    recoveryStatus: 'FRESH', lastTrainedDate: new Date().toISOString(),
-                    restDaysSince: 0, color: '#64748b'
-                };
-                
-                const newVolume = existing.volume + volume;
-                merged.set(muscle, {
-                    ...existing,
-                    volume: newVolume,
-                    setCount: existing.setCount + 1,
-                    repCount: existing.repCount + (Number(setData.reps) || 0),
-                    intensity: Math.min(10, Math.max(existing.intensity, newVolume / 50)),
-                    color: muscleStore.getMuscleColor(muscle, Math.min(10, newVolume / 50), existing.soreness)
-                });
-            });
-        });
-    }
-    return merged;
-  }, [muscleStore.muscleData, muscleStore.weeklyData, activeWorkout, exercises]);
+  const { start, preview } = useWorkoutStart();
 
   const {
     todaySteps,
@@ -134,7 +83,6 @@ export default function Dashboard() {
 
 
   const [refreshing, setRefreshing] = useState(false);
-  const [muscleLoading, setMuscleLoading] = useState(false);
   const [showWeightLog, setShowWeightLog] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const [hasUsedCalculator, setHasUsedCalculator] = useState(false);
@@ -215,32 +163,12 @@ export default function Dashboard() {
   const loadData = async () => {
     await loadUser();
     await Promise.all([loadNutrition(), loadWorkouts(), loadHistory(10), loadMeasurements(), loadStreak()]);
-    // Load muscle data for dashboard widget
-    if (user?.id) {
-      try {
-        setMuscleLoading(true);
-        const userIdStr = String(user.id);
-        const todayStats = await MuscleRepository.getTodaysMuscleStats(userIdStr);
-        const weeklyStats = await MuscleRepository.getWeeklyMuscleStats(userIdStr);
-        
-        // Ensure we don't clear the store with empty data if there was already something there
-        if (todayStats.size > 0 || muscleStore.muscleData.size === 0) {
-            muscleStore.setMuscleData(todayStats);
-        }
-        if (weeklyStats.size > 0 || muscleStore.weeklyData.size === 0) {
-            muscleStore.setWeeklyData(weeklyStats);
-        }
-      } catch (err) {
-        console.error("Dashboard failed to load muscle data", err);
-      } finally {
-        setMuscleLoading(false);
-      }
-    }
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData();
+    await reloadMuscleMap().catch(e => console.warn('Could not reload the body map', e));
     setRefreshing(false);
   };
 
@@ -304,29 +232,7 @@ export default function Dashboard() {
 
 
   // Same rules as the Routines tab: never replace a running workout.
-  const handleStartUpNext = async () => {
-    if (!upNext) {
-      router.push('/(tabs)/routines');
-      return;
-    }
-    if (activeWorkout) {
-      useAlertStore.getState().showAlert(
-        'Workout in Progress',
-        'You already have an active workout.',
-        [
-          { text: 'OK', style: 'cancel' },
-          { text: 'Go to Active', onPress: () => router.push('/workout/active') },
-        ]
-      );
-      return;
-    }
-    try {
-      await startWorkout(upNext.id);
-      router.push('/workout/active');
-    } catch (e) {
-      useAlertStore.getState().showAlert('Error', 'Failed to start workout');
-    }
-  };
+  const handleStartUpNext = () => (upNext ? start(upNext) : router.push('/(tabs)/routines'));
 
   const handleSaveWeight = async () => {
     if (!weightInput) return;
@@ -399,6 +305,7 @@ export default function Dashboard() {
 
   return (
       <View style={[ds.container, { backgroundColor: colors.background.primary }]}>
+      {preview}
       <TourHighlightWrapper isActive={isTourVisible && tourStep === 1} borderRadius={40}>
         <DashboardHeader user={user} streak={streak} greeting={greeting()} />
       </TourHighlightWrapper>
@@ -587,14 +494,16 @@ export default function Dashboard() {
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity
                 style={[ds.card, ds.tile, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
-                onPress={() => router.push('/(tabs)/history')}
+                onPress={() => router.push('/strength')}
+                accessibilityRole="button"
+                accessibilityLabel="Strength charts"
               >
                 <View style={[ds.iconTile, { backgroundColor: colors.tint.accentBg }]}>
                   <Ionicons name="trending-up" size={20} color={colors.tint.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Last lift</Text>
-                  <Text style={[ds.tileValue, { color: colors.text.primary }]} numberOfLines={1}>{lastWorkout?.routineName || 'None yet'}</Text>
+                  <Text style={[ds.cardSub, { color: colors.text.tertiary }]}>Strength</Text>
+                  <Text style={[ds.tileValue, { color: colors.text.primary }]} numberOfLines={1}>{lastWorkout ? 'See charts' : 'None yet'}</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity
@@ -617,12 +526,7 @@ export default function Dashboard() {
         {/* Body map */}
         <View onLayout={e => { sectionY.current[3] = e.nativeEvent.layout.y; }}>
         <TourHighlightWrapper isActive={isTourVisible && tourStep === 3} borderRadius={24}>
-          <MuscleVisualizerCard
-            muscleData={muscleStore.muscleData}
-            loading={muscleLoading}
-            onPress={() => router.push('/muscles' as any)}
-            todaysExercises={muscleStore.todaysExercises}
-          />
+          <HomeBodyCard />
         </TourHighlightWrapper>
         </View>
 
@@ -685,7 +589,7 @@ export default function Dashboard() {
         transparent={true}
         onRequestClose={() => setShowWeightLog(false)}
       >
-        <View style={ds.modalOverlay}>
+        <KeyboardAvoider style={ds.modalOverlay}>
           <View style={[ds.sheet, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
             <View style={ds.sheetHeader}>
               <Text style={[ds.sheetTitle, { color: colors.text.primary }]}>Log weight</Text>
@@ -744,7 +648,7 @@ export default function Dashboard() {
               <View style={{ height: 40 }} />
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoider>
       </Modal>
 
       {/* High-Fidelity Custom Tutorial Overlay */}

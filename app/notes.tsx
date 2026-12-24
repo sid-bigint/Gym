@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
     Alert,
-    KeyboardAvoidingView,
     Platform,
     ScrollView,
     StatusBar,
@@ -11,6 +10,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { KeyboardAvoider } from '../src/components/KeyboardAvoider';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { format } from 'date-fns';
@@ -62,8 +62,7 @@ export default function NotesScreen() {
     };
 
     return (
-        <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardAvoider
             style={[styles.container, { backgroundColor: colors.background.primary }]}
         >
             <StatusBar barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'} />
@@ -225,7 +224,7 @@ export default function NotesScreen() {
                     </View>
                 )}
             </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
     );
 }
 

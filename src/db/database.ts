@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import exerciseSource from '../data/exerciseData.json';
 import { LEGACY_EXERCISE_ALIASES } from '../data/legacyExerciseAliases';
 import { PREDEFINED_BUNDLES } from '../data/exploreBundles';
+import { EXTRA_EXERCISES } from '../data/extraExercises';
 
 // V8: NPE Check and Strict Sanitization
 export const DB_NAME = 'gym_app_v8.db';
@@ -40,15 +41,16 @@ export async function initDatabase() {
         if (!hasProgramId) {
           console.log("Migrating routines table: Adding program_id column");
           await db.execAsync("ALTER TABLE routines ADD COLUMN program_id TEXT");
-        }
 
-        // Backfill Check
-        for (const bundle of PREDEFINED_BUNDLES) {
-          for (const rTemplate of bundle.routines) {
-            await db.runAsync(
-              'UPDATE routines SET program_id = ? WHERE name = ? AND program_id IS NULL',
-              [bundle.id, rTemplate.name]
-            );
+          // Only once, for routines from before programs were stored. Doing this on every start moved the
+          // user's own "Push Day" into a ready-made program that has a day with the same name.
+          for (const bundle of PREDEFINED_BUNDLES) {
+            for (const rTemplate of bundle.routines) {
+              await db.runAsync(
+                'UPDATE routines SET program_id = ? WHERE name = ? AND program_id IS NULL',
+                [bundle.id, rTemplate.name]
+              );
+            }
           }
         }
       }
@@ -235,7 +237,9 @@ export async function initDatabase() {
                 sets INTEGER DEFAULT 3,
                 reps INTEGER DEFAULT 10,
                 rest_seconds INTEGER DEFAULT 60,
-                order_index INTEGER
+                order_index INTEGER,
+                reps_max INTEGER,
+                technique TEXT
             );
 
             -- Workouts (Legacy)
@@ -283,7 +287,8 @@ export async function initDatabase() {
                 weight REAL NOT NULL,
                 reps INTEGER NOT NULL,
                 rpe REAL,
-                timestamp TEXT DEFAULT CURRENT_TIMESTAMP
+                timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+                set_type TEXT
             );
 
             -- Muscle visualization daily stats
@@ -421,6 +426,25 @@ export async function initDatabase() {
       console.warn("saved_meals servings migration failed:", e);
     }
 
+    // Rep ranges for routines (rest_seconds existed but was never filled in, so old rows only have its default)
+    // and the kind of set, so warm-ups do not count as working sets.
+    try {
+      const reInfo = await db.getAllAsync<any>("PRAGMA table_info(routine_exercises)");
+      if (reInfo.length > 0 && !reInfo.some((col: any) => col.name === 'reps_max')) {
+        await db.execAsync("ALTER TABLE routine_exercises ADD COLUMN reps_max INTEGER");
+        await db.execAsync("UPDATE routine_exercises SET rest_seconds = NULL");
+      }
+      if (reInfo.length > 0 && !reInfo.some((col: any) => col.name === 'technique')) {
+        await db.execAsync("ALTER TABLE routine_exercises ADD COLUMN technique TEXT");
+      }
+      const setInfo = await db.getAllAsync<any>("PRAGMA table_info(workout_sets_v2)");
+      if (setInfo.length > 0 && !setInfo.some((col: any) => col.name === 'set_type')) {
+        await db.execAsync("ALTER TABLE workout_sets_v2 ADD COLUMN set_type TEXT");
+      }
+    } catch (e) {
+      console.warn("Rep range migration failed:", e);
+    }
+
     // --- MEAL SESSION MIGRATION ---
     try {
       const nlInfo = await db.getAllAsync<any>("PRAGMA table_info(nutrition_logs)");
@@ -469,6 +493,7 @@ export async function initDatabase() {
     try {
       await installExerciseLibrary(db);
       await migrateLegacyExercises(db);
+      await addExtraExercises(db);
     } catch (seedError) {
       console.error('Error installing exercise library:', seedError);
     }
@@ -568,6 +593,40 @@ async function installExerciseLibrary(db: SQLite.SQLiteDatabase) {
     }
   });
   console.log('Exercise library installed');
+}
+
+/**
+ * Adds the basics the GIF dataset lacks (plank, hip thrust, face pull ...). Explore used to create these as
+ * custom exercises without instructions, so an existing custom one with the same name becomes the library one
+ * and routines and history keep pointing at it.
+ */
+async function addExtraExercises(db: SQLite.SQLiteDatabase) {
+  const rows = await db.getAllAsync<{ source_id: string }>("SELECT source_id FROM exercises WHERE source_id LIKE 'atheon-%'");
+  const present = new Set(rows.map(r => r.source_id));
+  const missing = EXTRA_EXERCISES.filter(ex => !present.has(ex.sourceId));
+  if (missing.length === 0) return;
+
+  await db.withTransactionAsync(async () => {
+    for (const ex of missing) {
+      const values = [ex.category, ex.type, JSON.stringify(ex.instructions), ex.sourceId, ex.target];
+      // Only the bare rows the app made itself: instructions the user wrote are left alone.
+      const own = await db.getFirstAsync<{ id: number }>(
+        `SELECT id FROM exercises WHERE LOWER(name) = ? AND source_id IS NULL AND COALESCE(images, '[]') = '[]' AND COALESCE(instructions, '[]') = '[]' ORDER BY id LIMIT 1`,
+        [ex.name.toLowerCase()]
+      );
+      if (own) {
+        await db.runAsync(
+          "UPDATE exercises SET muscle_group = ?, type = ?, instructions = ?, source_id = ?, target = ?, images = '[]', is_custom = 0 WHERE id = ?",
+          [...values, own.id]
+        );
+      } else {
+        await db.runAsync(
+          "INSERT INTO exercises (name, muscle_group, type, instructions, source_id, target, images, is_custom) VALUES (?, ?, ?, ?, ?, ?, '[]', 0)",
+          [ex.name, ...values]
+        );
+      }
+    }
+  });
 }
 
 /**

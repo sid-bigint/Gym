@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { GlobalTimer } from '../../src/components/GlobalTimer';
 import { useTheme } from '../../src/store/useTheme';
 import { Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { Navigator } = createMaterialTopTabNavigator();
 const SwipeTabs = withLayoutContext(Navigator);
@@ -12,6 +13,9 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function TabsLayout() {
     const { colors } = useTheme();
+    // The three-button bar is tall, so the tabs move above it. The gesture line is thin enough to sit under the labels.
+    const { bottom } = useSafeAreaInsets();
+    const below = Platform.OS === 'ios' ? 26 : bottom > 30 ? bottom + 4 : 14;
 
     // Active tab: icon sits in a soft accent pill (the dark redesign's tab bar).
     const tabIcon = (on: IconName, off: IconName) =>
@@ -42,8 +46,8 @@ export default function TabsLayout() {
                         backgroundColor: colors.tabBar,
                         borderTopWidth: 1,
                         borderTopColor: colors.border.primary,
-                        height: Platform.OS === 'ios' ? 92 : 80,
-                        paddingBottom: Platform.OS === 'ios' ? 26 : 14,
+                        height: 66 + below,
+                        paddingBottom: below,
                         paddingTop: 6,
                         elevation: 0,
                         shadowOpacity: 0,

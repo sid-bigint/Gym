@@ -3,7 +3,6 @@ import {
     findNodeHandle,
     InteractionManager,
     Keyboard,
-    KeyboardAvoidingView,
     LayoutChangeEvent,
     NativeScrollEvent,
     NativeSyntheticEvent,
@@ -17,6 +16,7 @@ import {
     View,
     ViewStyle,
 } from 'react-native';
+import { KeyboardAvoider } from './KeyboardAvoider';
 
 interface KeyboardAwareScreenProps {
     children: ReactNode;
@@ -135,8 +135,7 @@ export function KeyboardAwareScreen({
     }, []);
 
     return (
-        <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <KeyboardAvoider
             keyboardVerticalOffset={keyboardVerticalOffset}
             style={[styles.container, style]}
         >
@@ -166,7 +165,7 @@ export function KeyboardAwareScreen({
                     {footer}
                 </View>
             ) : null}
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
     );
 }
 

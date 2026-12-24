@@ -1,3 +1,5 @@
+import { KeyboardAvoider } from '../../src/components/KeyboardAvoider';
+import { useBottomSpace } from '../../src/hooks/useBottomSpace';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Alert,
@@ -52,6 +54,7 @@ export default function NutritionScreen() {
     } = useNutritionStore();
     const { user, loadUser } = useUserStore();
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const { contentTop } = useScreenPadding();
 
     const [editingLog, setEditingLog] = useState<NutritionLog | null>(null);
@@ -627,8 +630,8 @@ export default function NutritionScreen() {
 
             {/* Edit Log Modal */}
             <Modal visible={!!editingLog} animationType="slide" transparent onRequestClose={() => setEditingLog(null)}>
-                <View style={styles.modalOverlay}>
-                    <View style={[styles.modalContent, { backgroundColor: colors.background.primary }]}>
+                <KeyboardAvoider style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.background.primary, paddingBottom: bottomSpace }]}>
                         <View style={[styles.modalHeader, { borderBottomColor: colors.border.secondary }]}>
                             <Text style={[styles.modalTitle, { color: colors.text.primary }]}>Edit item</Text>
                             <TouchableOpacity
@@ -692,7 +695,7 @@ export default function NutritionScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoider>
             </Modal>
         </View>
     );

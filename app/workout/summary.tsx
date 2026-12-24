@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScreenPadding } from '../../src/store/useScreenPadding';
 import { spacing, borderRadius, fonts } from '../../src/constants/theme';
+import { WorkedCard } from '../../src/components/body/cards';
 import { format } from 'date-fns';
 
 export default function WorkoutSummaryScreen() {
@@ -188,6 +189,12 @@ export default function WorkoutSummaryScreen() {
                         </Text>
                     </View>
                 </View>
+
+                {!!workout?.sets && (
+                    <View style={{ gap: 12, marginBottom: 24 }}>
+                        <WorkedCard sets={workout.sets} date={workout.date} />
+                    </View>
+                )}
 
                 <Text style={styles.sectionTitle}>Exercise summary</Text>
 

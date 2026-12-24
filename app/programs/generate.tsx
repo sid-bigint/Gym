@@ -1,872 +1,390 @@
-import React, { useState, useMemo } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    TouchableOpacity,
-    Alert,
-    ActivityIndicator,
-    Platform,
-} from 'react-native';
-import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../../src/store/useTheme';
-import { useWorkoutStore } from '../../src/store/useWorkoutStore';
+import { router, Stack } from 'expo-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ExerciseDetailsModal } from '../../src/components/ExerciseDetailsModal';
+import { ExerciseSelector } from '../../src/components/ExerciseSelector';
+import { CardioPicker } from '../../src/components/workout/CardioPicker';
+import { DayCard } from '../../src/components/workout/DayCard';
+import { EquipmentPicker } from '../../src/components/workout/EquipmentPicker';
+import { Chip, TipBox, WeekBars } from '../../src/components/workout/parts';
+import { PlanOptions } from '../../src/components/workout/PlanOptions';
+import { Select, SelectOption, Tiles } from '../../src/components/workout/Select';
+import { EditableDose, SwapSheet } from '../../src/components/workout/SwapSheet';
 import { fonts, spacing } from '../../src/constants/theme';
-import {
-    generateWorkoutProgram,
-    GenerateWorkoutParams,
-    GeneratedProgram,
-} from '../../src/services/aiService';
-import { Button } from '../../src/components/Button';
+import { cardioFits } from '../../src/engine/cardio';
+import { Goal, GOAL_ORDER, GOALS } from '../../src/engine/goals';
+import { buildPlan, extraItem, Level, Plan, PlanItem, PlanParams, rebuildDay, Split, splitFits, swapItem, withDay } from '../../src/engine/planner';
+import { dayTemplate, rankSplits, SPLIT_ORDER, splitDays, SPLITS } from '../../src/engine/splits';
+import { writeTechnique } from '../../src/engine/technique';
+import { useTrainingHistory } from '../../src/services/trainingHistory';
 import { useAlertStore } from '../../src/store/useAlertStore';
+import { useTheme } from '../../src/store/useTheme';
+import { TrainingPrefs, useTrainingPrefs } from '../../src/store/useTrainingPrefs';
+import { useUserStore } from '../../src/store/useUserStore';
+import { useWorkoutStore } from '../../src/store/useWorkoutStore';
+import type { Exercise } from '../../src/types';
 
-type SplitType = 'push_pull_legs' | 'upper_lower' | 'full_body' | 'bro_split';
-type Equipment = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight' | 'kettlebell' | 'bands';
-type Duration = 30 | 45 | 60 | 75 | 90;
-type Experience = 'beginner' | 'intermediate' | 'advanced';
-type Goal = 'strength' | 'hypertrophy' | 'endurance' | 'general_fitness';
-
-const SPLIT_OPTIONS: { value: SplitType; label: string; description: string; icon: string }[] = [
-    { value: 'push_pull_legs', label: 'Push/Pull/Legs', description: 'Classic 3-way split', icon: 'git-branch-outline' },
-    { value: 'upper_lower', label: 'Upper/Lower', description: '2-way body split', icon: 'swap-vertical' },
-    { value: 'full_body', label: 'Full Body', description: 'Total body each session', icon: 'body' },
-    { value: 'bro_split', label: 'Body Part', description: 'One muscle per day', icon: 'fitness' },
+const LEVELS: { value: Level; label: string; hint: string }[] = [
+    { value: 'beginner', label: 'Beginner', hint: 'Under 6 months of regular training' },
+    { value: 'intermediate', label: 'Intermediate', hint: 'About 6 months to 2 years' },
+    { value: 'advanced', label: 'Advanced', hint: 'More than 2 years' },
 ];
+const DAYS = [2, 3, 4, 5, 6];
+const MINUTES = [30, 45, 60, 75, 90];
 
-const EQUIPMENT_OPTIONS: { value: Equipment; label: string; icon: string }[] = [
-    { value: 'barbell', label: 'Barbell', icon: 'barbell' },
-    { value: 'dumbbell', label: 'Dumbbells', icon: 'barbell-outline' },
-    { value: 'cable', label: 'Cables', icon: 'git-pull-request' },
-    { value: 'machine', label: 'Machines', icon: 'construct' },
-    { value: 'bodyweight', label: 'Bodyweight', icon: 'body-outline' },
-    { value: 'kettlebell', label: 'Kettlebell', icon: 'flame-outline' },
-    { value: 'bands', label: 'Bands', icon: 'git-network-outline' },
-];
+const GOAL_OPTIONS: SelectOption<Goal>[] = GOAL_ORDER.map(value => ({
+    value, label: GOALS[value].label, hint: GOALS[value].hint, icon: GOALS[value].icon, detail: GOALS[value].changes.join('. ') + '.',
+}));
 
-const DURATION_OPTIONS: Duration[] = [30, 45, 60, 75, 90];
+const closest = (options: number[], value: number) => options.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a));
 
-const EXPERIENCE_OPTIONS: { value: Experience; label: string }[] = [
-    { value: 'beginner', label: 'Beginner' },
-    { value: 'intermediate', label: 'Intermediate' },
-    { value: 'advanced', label: 'Advanced' },
-];
-
-const GOAL_OPTIONS: { value: Goal; label: string; description: string; icon: string }[] = [
-    { value: 'strength', label: 'Strength', description: 'Lift heavier weights', icon: 'trophy' },
-    { value: 'hypertrophy', label: 'Muscle Growth', description: 'Build more muscle', icon: 'trending-up' },
-    { value: 'endurance', label: 'Endurance', description: 'Last longer', icon: 'flash' },
-    { value: 'general_fitness', label: 'General Fitness', description: 'Overall health', icon: 'heart' },
-];
-
-const DAYS_OPTIONS = [3, 4, 5, 6];
+/** First visit: start from what the user already told the app during setup. */
+function startingAnswers(): TrainingPrefs {
+    const { update, ...prefs } = useTrainingPrefs.getState();
+    if (prefs.saved) return prefs;
+    const user = useUserStore.getState().user;
+    const goal: Goal = user?.goal === 'cut' ? 'cut' : user?.goal === 'bulk' ? 'bulk' : prefs.goal;
+    return {
+        ...prefs, goal, ...GOALS[goal].defaults,
+        days: user?.workoutFrequency ? closest(DAYS, user.workoutFrequency) : prefs.days,
+        minutes: user?.workoutDuration ? closest(MINUTES, user.workoutDuration) : prefs.minutes,
+    };
+}
 
 export default function GenerateWorkoutScreen() {
     const { colors } = useTheme();
-    const { createRoutine, loadRoutines } = useWorkoutStore();
     const styles = useMemo(() => createStyles(colors), [colors]);
+    const insets = useSafeAreaInsets();
+    const library = useWorkoutStore(s => s.exercises);
+    const loadExercises = useWorkoutStore(s => s.loadExercises);
+    const createProgram = useWorkoutStore(s => s.createProgram);
+    const foodGoal = useUserStore(s => s.user?.goal);
+    const history = useTrainingHistory(library);
 
-    // Form State
-    const [splitType, setSplitType] = useState<SplitType>('push_pull_legs');
-    const [equipment, setEquipment] = useState<Equipment[]>(['barbell', 'dumbbell']);
-    const [duration, setDuration] = useState<Duration>(60);
-    const [experience, setExperience] = useState<Experience>('intermediate');
-    const [goal, setGoal] = useState<Goal>('hypertrophy');
-    const [daysPerWeek, setDaysPerWeek] = useState<number>(4);
+    const [answers, setAnswers] = useState<TrainingPrefs>(startingAnswers);
+    const [plan, setPlan] = useState<Plan<Exercise> | null>(null);
+    const [seed, setSeed] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [edit, setEdit] = useState<{ day: number; item: number | 'cardio' } | null>(null);
+    const [adding, setAdding] = useState<number | null>(null);
+    const [details, setDetails] = useState<Exercise | null>(null);
+    const [showWeek, setShowWeek] = useState(false);
+    const scroll = useRef<ScrollView>(null);
 
-    // UI State
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [generatedProgram, setGeneratedProgram] = useState<GeneratedProgram | null>(null);
-    const [currentStep, setCurrentStep] = useState(0);
+    useEffect(() => {
+        if (library.length === 0) loadExercises();
+    }, [library.length, loadExercises]);
 
-    const toggleEquipment = (item: Equipment) => {
-        setEquipment(prev =>
-            prev.includes(item)
-                ? prev.filter(e => e !== item)
-                : [...prev, item]
-        );
-    };
+    // Back goes from the plan to the questions first.
+    useEffect(() => {
+        if (!plan) return;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPlan(null); return true; });
+        return () => sub.remove();
+    }, [plan]);
 
-    const handleGenerate = async () => {
-        if (equipment.length === 0) {
-            useAlertStore.getState().showAlert('Equipment Required', 'Please select at least one type of equipment.');
+    const hasPlan = plan !== null;
+    useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [hasPlan]);
+
+    const set = (change: Partial<TrainingPrefs>) => setAnswers(a => {
+        const next = { ...a, ...change };
+        if (!cardioFits(next.cardio, next.minutes)) next.cardio = Math.floor(next.minutes / 15) * 5;
+        // A split that does not work with the new number of days falls back to the recommendation.
+        return next.split !== 'auto' && !splitFits(next.split, next.days) ? { ...next, split: 'auto' } : next;
+    });
+
+    const splits = useMemo(
+        () => rankSplits({ days: answers.days, level: answers.level, goal: answers.goal, focus: answers.focus }),
+        [answers.days, answers.level, answers.goal, answers.focus]
+    );
+    const splitOptions = useMemo((): SelectOption<Split | 'auto'>[] => {
+        const tiles = (split: Split, days: number) => SPLITS[split].weeks[days]!.map(key => dayTemplate(key).short);
+        const fits = splits.map(({ split, fit, reasons }, i): SelectOption<Split> => ({
+            value: split, label: SPLITS[split].label, hint: SPLITS[split].hint, icon: SPLITS[split].icon, tiles: tiles(split, answers.days), detail: reasons.join(' · '),
+            badge: fit === 'best' ? 'Best for you' : fit === 'good' ? 'Good fit' : undefined, strong: fit === 'best',
+            group: i === 0 ? `Works with ${answers.days} days` : undefined,
+        }));
+        const others = SPLIT_ORDER.filter(split => !splitFits(split, answers.days)).map((split, i): SelectOption<Split> => {
+            const days = splitDays(split);
+            return {
+                value: split, label: SPLITS[split].label, hint: SPLITS[split].hint, icon: SPLITS[split].icon,
+                badge: `${days.length > 1 ? `${days[0]}-${days[days.length - 1]}` : days[0]} days`, detail: `Tap to switch to ${closest(days, answers.days)} days`,
+                group: i === 0 ? 'Needs another number of days' : undefined,
+            };
+        });
+        return [{ value: 'auto', label: 'Choose for me', hint: `Takes the best one: ${SPLITS[splits[0].split].label}`, icon: 'sparkles' }, ...fits, ...others];
+    }, [splits, answers.days]);
+    const activeSplit = answers.split === 'auto' ? splits[0].split : answers.split;
+
+    const paramsFor = (nextSeed: number): PlanParams => ({
+        split: answers.split, days: answers.days, have: new Set(answers.equipment), minutes: answers.minutes, level: answers.level, goal: answers.goal,
+        focus: answers.focus, avoid: answers.avoid, cardio: answers.cardio, pump: answers.pump, supersets: answers.supersets, volume: answers.volume, prefer: answers.prefer,
+        includeIds: answers.favourites, excludeIds: new Set(answers.never), history, seed: nextSeed,
+    });
+
+    const build = (nextSeed: number) => {
+        useTrainingPrefs.getState().update({ ...answers, saved: true });
+        const next = buildPlan(library, paramsFor(nextSeed));
+        if (next.days.length === 0) {
+            useAlertStore.getState().showAlert('No plan possible', 'Your equipment and sore spots leave too few exercises. Try adding equipment or removing a sore spot.');
             return;
         }
+        setSeed(nextSeed);
+        setPlan(next);
+    };
 
-        setIsGenerating(true);
-
+    const save = async () => {
+        if (!plan || saving) return;
+        setSaving(true);
         try {
-            const params: GenerateWorkoutParams = {
-                splitType,
-                equipment,
-                duration,
-                experience,
-                goal,
-                daysPerWeek: daysPerWeek as 3 | 4 | 5 | 6,
-            };
-
-            const program = await generateWorkoutProgram(params);
-            setGeneratedProgram(program);
-            setCurrentStep(1); // Move to preview step
+            // The name in the id groups the days into one program: ai|Name|Timestamp
+            const programId = `ai|${plan.name.replace(/\|/g, '-')}|${Date.now()}`;
+            await createProgram(programId, plan.days.map(day => ({
+                name: day.name,
+                exercises: [
+                    ...day.items.map(i => ({ exerciseId: i.exercise.id, sets: i.sets, reps: i.repsMin, repsMax: i.repsMax, restSeconds: i.restSeconds, technique: writeTechnique(i) })),
+                    ...(day.cardio ? [{ exerciseId: day.cardio.exercise.id, sets: 1, reps: day.cardio.minutes, repsMax: day.cardio.minutes }] : []),
+                ],
+            })));
+            useAlertStore.getState().showAlert('Plan saved', `${plan.name} is in your workouts. Your weights will be suggested from what you lift.`, [
+                { text: 'See my workouts', style: 'default', onPress: () => router.replace('/(tabs)/routines') },
+            ]);
         } catch (error) {
-            useAlertStore.getState().showAlert('Error', 'Failed to generate workout. Please try again.');
+            console.error('Failed to save plan', error);
+            useAlertStore.getState().showAlert('Could not save', 'Something went wrong while saving the plan. Please try again.');
         } finally {
-            setIsGenerating(false);
+            setSaving(false);
         }
     };
 
-    const handleSaveProgram = async () => {
-        if (!generatedProgram) return;
-
-        try {
-            const { exercises: dbExercises, addExercise, loadExercises } = useWorkoutStore.getState();
-
-            // First, ensure exercises are loaded
-            if (dbExercises.length === 0) {
-                await loadExercises();
-            }
-
-            const updatedDbExercises = useWorkoutStore.getState().exercises;
-            // Encode program name in ID for grouping: ai|Name|Timestamp
-            // Sanitize name to remove delimiters that would break parsing
-            const sanitizedName = generatedProgram.name.replace(/\|/g, '-');
-            const programId = `ai|${sanitizedName}|${Date.now()}`;
-
-            // Process each workout
-            for (const workout of generatedProgram.workouts) {
-                const mappedExercises: { exerciseId: number; sets: number; reps: number }[] = [];
-
-                for (const ex of workout.exercises) {
-                    // Try to find a matching exercise in the database (case-insensitive partial match)
-                    let matchedExercise = updatedDbExercises.find(dbEx =>
-                        dbEx.name.toLowerCase() === ex.name.toLowerCase()
-                    );
-
-                    // If no exact match, try partial match
-                    if (!matchedExercise) {
-                        matchedExercise = updatedDbExercises.find(dbEx =>
-                            dbEx.name.toLowerCase().includes(ex.name.toLowerCase()) ||
-                            ex.name.toLowerCase().includes(dbEx.name.toLowerCase())
-                        );
-                    }
-
-                    // If still no match, create a new custom exercise
-                    if (!matchedExercise) {
-                        const newExercise = await addExercise({
-                            name: ex.name,
-                            muscleGroup: ex.muscleGroup,
-                            type: 'Other',
-                            instructions: ex.notes ? [ex.notes] : [],
-                            images: [],
-                        });
-                        matchedExercise = newExercise;
-                    }
-
-                    mappedExercises.push({
-                        exerciseId: matchedExercise.id,
-                        sets: ex.sets,
-                        reps: parseInt(ex.reps.split('-')[0]) || 10,
-                    });
-                }
-
-                // Create the routine with mapped exercises
-                await createRoutine(workout.name, mappedExercises, programId);
-            }
-
-            await loadRoutines();
-
-            await loadRoutines();
-
-            useAlertStore.getState().showAlert(
-                '✨ Program Created!',
-                `${generatedProgram.name} with ${generatedProgram.workouts.length} workouts has been added to your routines.`,
-                [{ text: 'View Routines', style: 'default', onPress: () => router.replace('/(tabs)/routines') }]
-            );
-        } catch (error) {
-            console.error('Failed to save program:', error);
-            useAlertStore.getState().showAlert('Error', 'Failed to save program. Please try again.');
-        }
+    // ─── Changing one exercise of the plan ───
+    const editDay = edit && plan ? plan.days[edit.day] : undefined;
+    const editCardio = edit?.item === 'cardio' ? editDay?.cardio : undefined;
+    const editItem = edit && editDay && edit.item !== 'cardio' ? editDay.items[edit.item] : undefined;
+    const changeItems = (items: PlanItem<Exercise>[], day = edit!.day) => setPlan(p => p && withDay(p, day, items, paramsFor(seed)));
+    const changeDose = (dose: EditableDose) => {
+        if (!plan || !edit || !editDay) return;
+        if (editCardio) setPlan(withDay(plan, edit.day, editDay.items, paramsFor(seed), { ...editCardio, minutes: dose.repsMin }));
+        // Both halves of a superset have the same number of sets.
+        else changeItems(editDay.items.map((x, i) => (i === edit.item ? { ...x, ...dose } : x.superset && x.superset === editItem?.superset ? { ...x, sets: dose.sets } : x)));
     };
 
-    const renderFormStep = () => (
-        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-            {/* Split Type */}
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Training split</Text>
-                <Text style={styles.sectionSubtitle}>How do you want to organize your workouts?</Text>
-                <View style={styles.optionsGrid}>
-                    {SPLIT_OPTIONS.map(option => (
-                        <TouchableOpacity
-                            key={option.value}
-                            style={[
-                                styles.splitCard,
-                                splitType === option.value && styles.splitCardSelected,
-                            ]}
-                            onPress={() => setSplitType(option.value)}
-                        >
-                            <Ionicons
-                                name={option.icon as any}
-                                size={24}
-                                color={splitType === option.value ? colors.tint.accentText : colors.text.secondary}
-                            />
-                            <Text style={[
-                                styles.splitLabel,
-                                splitType === option.value && { color: colors.tint.accentText },
-                            ]}>
-                                {option.label}
-                            </Text>
-                            <Text style={styles.splitDescription}>{option.description}</Text>
-                        </TouchableOpacity>
+    const goal = GOALS[answers.goal];
+    const foodTip = answers.goal === 'cut' && foodGoal !== 'cut' ? 'Losing fat happens mostly through food, and your food goal is not set to lose weight. You can change it in Profile, under Goals and calories.'
+        : answers.goal === 'bulk' && foodGoal !== 'bulk' ? 'Growing needs a bit more food, and your food goal is not set to gain. You can change it in Profile, under Goals and calories.' : null;
+
+    const questions = (
+        <>
+            <Section title="What is your goal?" styles={styles}>
+                <Select title="Your goal" hint="It changes your reps, rests, amount of work and extras" value={answers.goal} options={GOAL_OPTIONS} onChange={value => set({ goal: value, ...GOALS[value].defaults })} />
+                <View style={styles.changes}>
+                    {goal.changes.map(text => (
+                        <View key={text} style={styles.change}>
+                            <Ionicons name="checkmark-circle" size={18} color={colors.tint.accentText} />
+                            <Text style={styles.changeText}>{text}</Text>
+                        </View>
                     ))}
                 </View>
-            </View>
-
-            {/* Days Per Week */}
-            <View style={styles.section}>
-                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Days per week</Text>
-                <View style={styles.daysRow}>
-                    {DAYS_OPTIONS.map(day => (
-                        <TouchableOpacity
-                            key={day}
-                            style={[
-                                styles.dayChip,
-                                daysPerWeek === day && styles.dayChipSelected,
-                            ]}
-                            onPress={() => setDaysPerWeek(day)}
-                        >
-                            <Text style={[
-                                styles.dayChipText,
-                                daysPerWeek === day && { color: colors.text.inverse },
-                            ]}>
-                                {day}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
+                {foodTip && <TipBox text={foodTip} />}
+            </Section>
+            <Section title="How long have you trained?" hint={LEVELS.find(l => l.value === answers.level)?.hint} styles={styles}>
+                <View style={styles.row}>
+                    {LEVELS.map(l => <Chip key={l.value} grow label={l.label} selected={answers.level === l.value} onPress={() => set({ level: l.value })} />)}
                 </View>
-            </View>
-
-            {/* Equipment */}
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Available equipment</Text>
-                <Text style={styles.sectionSubtitle}>Select all equipment you have access to</Text>
-                <View style={styles.equipmentGrid}>
-                    {EQUIPMENT_OPTIONS.map(item => (
-                        <TouchableOpacity
-                            key={item.value}
-                            style={[
-                                styles.equipmentChip,
-                                equipment.includes(item.value) && styles.equipmentChipSelected,
-                            ]}
-                            onPress={() => toggleEquipment(item.value)}
-                        >
-                            <Ionicons
-                                name={item.icon as any}
-                                size={18}
-                                color={equipment.includes(item.value) ? colors.text.inverse : colors.text.secondary}
-                            />
-                            <Text style={[
-                                styles.equipmentLabel,
-                                equipment.includes(item.value) && { color: colors.text.inverse },
-                            ]}>
-                                {item.label}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
+            </Section>
+            <Section title="Days per week" styles={styles}>
+                <View style={styles.row}>
+                    {DAYS.map(d => <Chip key={d} grow label={String(d)} selected={answers.days === d} onPress={() => set({ days: d })} />)}
                 </View>
-            </View>
-
-            {/* Duration */}
-            <View style={styles.section}>
-                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Workout duration</Text>
-                <View style={styles.durationRow}>
-                    {DURATION_OPTIONS.map(min => (
-                        <TouchableOpacity
-                            key={min}
-                            style={[
-                                styles.durationChip,
-                                duration === min && styles.durationChipSelected,
-                            ]}
-                            onPress={() => setDuration(min)}
-                        >
-                            <Text style={[
-                                styles.durationText,
-                                duration === min && { color: colors.text.inverse },
-                            ]}>
-                                {min}m
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
+            </Section>
+            <Section title="Minutes per workout" styles={styles}>
+                <View style={styles.row}>
+                    {MINUTES.map(n => <Chip key={n} grow label={String(n)} selected={answers.minutes === n} onPress={() => set({ minutes: n })} />)}
                 </View>
-            </View>
-
-            {/* Experience */}
-            <View style={styles.section}>
-                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Experience level</Text>
-                <View style={styles.experienceRow}>
-                    {EXPERIENCE_OPTIONS.map(opt => (
-                        <TouchableOpacity
-                            key={opt.value}
-                            style={[
-                                styles.experienceChip,
-                                experience === opt.value && styles.experienceChipSelected,
-                            ]}
-                            onPress={() => setExperience(opt.value)}
-                        >
-                            <Text style={[
-                                styles.experienceText,
-                                experience === opt.value && { color: colors.text.inverse },
-                            ]}>
-                                {opt.label}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </View>
-
-            {/* Goal */}
-            <View style={styles.section}>
-                <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Primary goal</Text>
-                <View style={styles.goalGrid}>
-                    {GOAL_OPTIONS.map(opt => (
-                        <TouchableOpacity
-                            key={opt.value}
-                            style={[
-                                styles.goalCard,
-                                goal === opt.value && styles.goalCardSelected,
-                            ]}
-                            onPress={() => setGoal(opt.value)}
-                        >
-                            <Ionicons
-                                name={opt.icon as any}
-                                size={24}
-                                color={goal === opt.value ? colors.tint.accentText : colors.text.secondary}
-                            />
-                            <Text style={[
-                                styles.goalLabel,
-                                goal === opt.value && { color: colors.tint.accentText },
-                            ]}>
-                                {opt.label}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </View>
-
-            {/* Generate Button */}
-            <View style={styles.buttonContainer}>
-                <TouchableOpacity
-                    style={[styles.generateButton, isGenerating && { opacity: 0.7 }]}
-                    onPress={handleGenerate}
-                    disabled={isGenerating}
-                >
-                    {isGenerating ? (
-                        <>
-                            <ActivityIndicator color={colors.text.inverse} size="small" />
-                            <Text style={styles.generateButtonText}>Generating...</Text>
-                        </>
-                    ) : (
-                        <>
-                            <Ionicons name="sparkles" size={20} color={colors.text.inverse} />
-                            <Text style={styles.generateButtonText}>Generate workout</Text>
-                        </>
-                    )}
-                </TouchableOpacity>
-            </View>
-        </ScrollView>
+            </Section>
+            <Section title="Workout split" hint="How your week is divided" styles={styles}>
+                <Select
+                    title="Workout split" hint={`${SPLIT_ORDER.length} ways to divide your week, sorted for you`} value={answers.split} options={splitOptions}
+                    shown={answers.split === 'auto' ? { label: SPLITS[activeSplit].label, hint: `Chosen for you. ${splits[0].reasons[0]}` } : undefined}
+                    onChange={split => set(split === 'auto' || splitFits(split, answers.days) ? { split } : { split, days: closest(splitDays(split), answers.days) })}
+                />
+                <Tiles numbered tiles={SPLITS[activeSplit].weeks[answers.days]!.map(key => dayTemplate(key).short)} />
+            </Section>
+            <Section title="Cardio at the end?" hint="Counts towards your workout time. The app picks what suits each day" styles={styles}>
+                <CardioPicker value={answers.cardio} onChange={cardio => set({ cardio })} allowed={n => cardioFits(n, answers.minutes)} />
+            </Section>
+            <Section title="What equipment do you have?" hint="Body weight exercises are always possible" styles={styles}>
+                <EquipmentPicker value={answers.equipment} onChange={equipment => set({ equipment })} />
+            </Section>
+            <PlanOptions answers={answers} onChange={set} library={library} />
+        </>
     );
 
-    const renderPreviewStep = () => (
-        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-            {generatedProgram && (
-                <>
-                    {/* Program Header */}
-                    <View style={styles.programHeader}>
-                        <Text style={styles.programName}>{generatedProgram.name}</Text>
-                        <Text style={styles.programDescription}>{generatedProgram.description}</Text>
-                        <View style={styles.programMeta}>
-                            <View style={styles.metaItem}>
-                                <Ionicons name="calendar" size={16} color={colors.tint.accentText} />
-                                <Text style={styles.metaText}>{generatedProgram.daysPerWeek} days/week</Text>
-                            </View>
-                            <View style={styles.metaItem}>
-                                <Ionicons name="time" size={16} color={colors.tint.blueText} />
-                                <Text style={styles.metaText}>{duration} min sessions</Text>
-                            </View>
-                        </View>
-                    </View>
-
-                    {/* Workouts */}
-                    {generatedProgram.workouts.map((workout, index) => (
-                        <View key={index} style={styles.workoutCard}>
-                            <View style={styles.workoutHeader}>
-                                <View style={styles.dayBadge}>
-                                    <Text style={styles.dayBadgeText}>Day {workout.dayNumber}</Text>
-                                </View>
-                                <Text style={styles.workoutName}>{workout.name}</Text>
-                            </View>
-                            <Text style={styles.workoutFocus}>{workout.focus}</Text>
-
-                            {workout.exercises.map((ex, exIndex) => (
-                                <View key={exIndex} style={styles.exerciseRow}>
-                                    <View style={styles.exerciseDot} />
-                                    <View style={styles.exerciseInfo}>
-                                        <Text style={styles.exerciseName}>{ex.name}</Text>
-                                        <Text style={styles.exerciseDetails}>
-                                            {ex.sets} sets × {ex.reps} reps • {ex.restSeconds}s rest
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
+    const result = plan && (
+        <>
+            <View style={styles.hero}>
+                <View style={styles.heroTag}>
+                    <Ionicons name={GOALS[plan.goal].icon as React.ComponentProps<typeof Ionicons>['name']} size={14} color={colors.accent.primary} />
+                    <Text style={styles.heroTagText}>{GOALS[plan.goal].label}</Text>
+                </View>
+                <Text style={styles.heroTitle}>{SPLITS[plan.split].label}</Text>
+                <Text style={styles.heroText}>{plan.days.length} days a week, up to {answers.minutes} minutes each</Text>
+                <View style={styles.stats}>
+                    {[
+                        [plan.days.reduce((s, d) => s + d.items.reduce((n, i) => n + i.sets, 0), 0), 'sets a week'],
+                        [new Set(plan.days.flatMap(d => d.items.map(i => i.exercise.id))).size, 'exercises'],
+                        [`${plan.week.filter(w => w.status !== 'low').length}/${plan.week.length}`, 'muscles covered'],
+                    ].map(([value, label]) => (
+                        <View key={label} style={styles.stat}>
+                            <Text style={styles.statValue}>{value}</Text>
+                            <Text style={styles.statLabel}>{label}</Text>
                         </View>
                     ))}
+                </View>
+            </View>
 
-                    {/* Action Buttons */}
-                    <View style={styles.actionButtonsContainer}>
-                        <TouchableOpacity
-                            style={styles.secondaryButton}
-                            onPress={() => setCurrentStep(0)}
-                        >
-                            <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
-                            <Text style={styles.secondaryButtonText}>Modify</Text>
-                        </TouchableOpacity>
+            {plan.notes.map(note => <TipBox key={note} text={note} />)}
 
-                        <TouchableOpacity
-                            style={styles.primaryButton}
-                            onPress={handleSaveProgram}
-                        >
-                            <Ionicons name="checkmark-circle" size={20} color={colors.text.inverse} />
-                            <Text style={styles.primaryButtonText}>Save program</Text>
-                        </TouchableOpacity>
+            <View style={styles.panel}>
+                <TouchableOpacity style={styles.panelHeader} onPress={() => setShowWeek(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: showWeek }}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.panelTitle}>Your week by muscle</Text>
+                        <Text style={styles.muted}>{showWeek ? 'Sets a week, next to the target' : 'See how many sets each muscle gets'}</Text>
                     </View>
-                </>
-            )}
-        </ScrollView>
+                    <Ionicons name={showWeek ? 'chevron-up' : 'chevron-down'} size={20} color={colors.text.tertiary} />
+                </TouchableOpacity>
+                {showWeek && <WeekBars week={plan.week} />}
+            </View>
+
+            {plan.days.map((day, d) => (
+                <DayCard
+                    key={`${day.key}-${d}`} day={day} number={d + 1} startOpen={d === 0}
+                    onDetails={setDetails}
+                    onEdit={item => setEdit({ day: d, item })}
+                    onAdd={() => setAdding(d)}
+                    onShuffle={() => { const next = seed + 1 + d; setSeed(next); setPlan(rebuildDay(plan, d, library, paramsFor(next))); }}
+                />
+            ))}
+        </>
     );
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { paddingTop: insets.top }]}>
             <Stack.Screen options={{ headerShown: false }} />
-
-            {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="Go back">
+                <TouchableOpacity style={styles.back} onPress={() => (plan ? setPlan(null) : router.back())} accessibilityRole="button" accessibilityLabel="Go back">
                     <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
                 </TouchableOpacity>
-                <View style={styles.headerCenter}>
-                    <Ionicons name="sparkles" size={18} color={colors.tint.accentText} />
-                    <Text style={styles.headerTitle}>AI workout generator</Text>
-                </View>
+                <Text style={styles.headerTitle}>{plan ? 'Your plan' : 'Build a plan'}</Text>
                 <View style={{ width: 44 }} />
             </View>
 
-            {/* Step Indicator */}
-            <View style={styles.stepIndicator}>
-                <View style={[styles.stepDot, currentStep >= 0 && styles.stepDotActive]} />
-                <View style={[styles.stepLine, currentStep >= 1 && styles.stepLineActive]} />
-                <View style={[styles.stepDot, currentStep >= 1 && styles.stepDotActive]} />
-            </View>
-            <Text style={styles.stepLabel}>
-                {currentStep === 0 ? 'Configure your program' : 'Review and save'}
-            </Text>
+            <ScrollView ref={scroll} contentContainerStyle={[styles.content, plan && styles.contentPlan]} showsVerticalScrollIndicator={false}>
+                {result || questions}
+            </ScrollView>
 
-            {/* Content */}
-            {currentStep === 0 ? renderFormStep() : renderPreviewStep()}
+            <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+                {plan ? (
+                    <>
+                        <TouchableOpacity style={[styles.button, styles.secondary]} onPress={() => build(seed + 7)} accessibilityRole="button">
+                            <Ionicons name="shuffle" size={19} color={colors.text.primary} />
+                            <Text style={[styles.buttonText, { color: colors.text.primary }]}>Another</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.button, styles.primary, { flex: 1.6 }]} onPress={save} disabled={saving} accessibilityRole="button">
+                            {saving ? <ActivityIndicator color={colors.text.inverse} /> : <Text style={[styles.buttonText, { color: colors.text.inverse }]}>Save plan</Text>}
+                        </TouchableOpacity>
+                    </>
+                ) : (
+                    <TouchableOpacity style={[styles.button, styles.primary]} onPress={() => build(0)} disabled={library.length === 0} accessibilityRole="button">
+                        {library.length === 0
+                            ? <ActivityIndicator color={colors.text.inverse} />
+                            : <><Ionicons name="sparkles" size={19} color={colors.text.inverse} /><Text style={[styles.buttonText, { color: colors.text.inverse }]}>Build my plan</Text></>}
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            <SwapSheet
+                exercise={editCardio?.exercise ?? editItem?.exercise ?? null}
+                excludeIds={editDay?.items.map(i => i.exercise.id) ?? []}
+                dose={editCardio ? { sets: 1, repsMin: editCardio.minutes, repsMax: editCardio.minutes, restSeconds: 0 } : editItem}
+                onDose={changeDose}
+                onClose={() => setEdit(null)}
+                onSwap={(exercise, reason) => {
+                    if (!plan || !edit || !editDay) return;
+                    if (editCardio) setPlan(withDay(plan, edit.day, editDay.items, paramsFor(seed), { ...editCardio, exercise, why: reason }));
+                    else changeItems(editDay.items.map((x, i) => (i === edit.item ? { ...swapItem(x, exercise, reason, paramsFor(seed)), sets: x.sets } : x)));
+                    setEdit(null);
+                }}
+                onRemove={editCardio ? () => {
+                    setPlan(p => p && { ...p, days: p.days.map((d, i) => (i === edit!.day ? { ...d, cardio: undefined, minutes: d.minutes - editCardio.minutes } : d)) });
+                    setEdit(null);
+                } : editDay && editDay.items.length > 1 ? () => {
+                    changeItems(editDay.items.filter((_, i) => i !== edit!.item));
+                    setEdit(null);
+                } : undefined}
+            />
+
+            <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
+                <View style={{ flex: 1, backgroundColor: colors.background.primary }}>
+                    {adding !== null && plan && (
+                        <ExerciseSelector
+                            alreadyIn={plan.days[adding].items.map(i => i.exercise.id)}
+                            buttonLabel="Add to this day"
+                            onClose={() => setAdding(null)}
+                            onSelect={exercises => {
+                                changeItems([...plan.days[adding].items, ...exercises.map(e => extraItem(e, paramsFor(seed)))], adding);
+                                setAdding(null);
+                            }}
+                        />
+                    )}
+                </View>
+            </Modal>
+            <ExerciseDetailsModal visible={!!details} exercise={details} onClose={() => setDetails(null)} />
+        </View>
+    );
+}
+
+function Section({ title, hint, styles, children }: { title: string; hint?: string; styles: ReturnType<typeof createStyles>; children: React.ReactNode }) {
+    return (
+        <View style={{ gap: 12 }}>
+            <View>
+                <Text style={styles.sectionTitle}>{title}</Text>
+                {!!hint && <Text style={styles.muted}>{hint}</Text>}
+            </View>
+            {children}
         </View>
     );
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background.primary,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl,
-        paddingTop: Platform.OS === 'android' ? 50 : 60,
-        paddingBottom: spacing.sm,
-    },
-    backButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.background.card,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerCenter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    headerTitle: {
-        fontFamily: fonts.heading,
-        fontSize: 20,
-        lineHeight: 26,
-        color: colors.text.primary,
-    },
-    stepIndicator: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: spacing.sm,
-    },
-    stepDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: colors.border.primary,
-    },
-    stepDotActive: {
-        backgroundColor: colors.accent.primary,
-    },
-    stepLine: {
-        width: 60,
-        height: 3,
-        borderRadius: 2,
-        backgroundColor: colors.border.primary,
-        marginHorizontal: 8,
-    },
-    stepLineActive: {
-        backgroundColor: colors.accent.primary,
-    },
-    stepLabel: {
-        textAlign: 'center',
-        fontSize: 13,
-        color: colors.text.tertiary,
-        marginBottom: spacing.lg,
-    },
-    scrollView: {
-        flex: 1,
-        paddingHorizontal: spacing.xl,
-    },
-    section: {
-        marginBottom: spacing.xxl,
-    },
-    sectionTitle: {
-        fontFamily: fonts.heading,
-        fontSize: 18,
-        lineHeight: 24,
-        color: colors.text.primary,
-    },
-    sectionTitleSpaced: {
-        marginBottom: spacing.md,
-    },
-    sectionSubtitle: {
-        fontSize: 13,
-        color: colors.text.tertiary,
-        marginTop: 2,
-        marginBottom: spacing.md,
-    },
-    optionsGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-    },
-    splitCard: {
-        flexBasis: '45%',
-        flexGrow: 1,
-        padding: 14,
-        borderRadius: 22,
-        backgroundColor: colors.background.card,
-        borderWidth: 1.5,
-        borderColor: colors.border.primary,
-        alignItems: 'center',
-        gap: 6,
-    },
-    splitCardSelected: {
-        borderColor: colors.accent.primary,
-        backgroundColor: colors.tint.accentBg,
-    },
-    splitLabel: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: colors.text.primary,
-        textAlign: 'center',
-    },
-    splitDescription: {
-        fontSize: 12,
-        color: colors.text.tertiary,
-        textAlign: 'center',
-    },
-    daysRow: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    dayChip: {
-        flex: 1,
-        height: 52,
-        borderRadius: 26,
-        backgroundColor: colors.background.card,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    dayChipSelected: {
-        backgroundColor: colors.accent.primary,
-        borderColor: colors.accent.primary,
-    },
-    dayChipText: {
-        fontFamily: fonts.heading,
-        fontSize: 18,
-        color: colors.text.primary,
-    },
-    equipmentGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    equipmentChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        minHeight: 44,
-        paddingHorizontal: 16,
-        borderRadius: 22,
-        backgroundColor: colors.background.card,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    equipmentChipSelected: {
-        backgroundColor: colors.accent.primary,
-        borderColor: colors.accent.primary,
-    },
-    equipmentLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.text.secondary,
-    },
-    durationRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    durationChip: {
-        flex: 1,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: colors.background.card,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    durationChipSelected: {
-        backgroundColor: colors.accent.primary,
-        borderColor: colors.accent.primary,
-    },
-    durationText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.text.secondary,
-    },
-    experienceRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    experienceChip: {
-        flex: 1,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: colors.background.card,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    experienceChipSelected: {
-        backgroundColor: colors.accent.primary,
-        borderColor: colors.accent.primary,
-    },
-    experienceText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: colors.text.secondary,
-    },
-    goalGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-    },
-    goalCard: {
-        flexBasis: '45%',
-        flexGrow: 1,
-        padding: 14,
-        borderRadius: 22,
-        backgroundColor: colors.background.card,
-        borderWidth: 1.5,
-        borderColor: colors.border.primary,
-        alignItems: 'center',
-        gap: 8,
-    },
-    goalCardSelected: {
-        borderColor: colors.accent.primary,
-        backgroundColor: colors.tint.accentBg,
-    },
-    goalLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.text.primary,
-        textAlign: 'center',
-    },
-    buttonContainer: {
-        paddingTop: spacing.sm,
-        paddingBottom: 100,
-    },
-    generateButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        height: 54,
-        borderRadius: 27,
-        backgroundColor: colors.accent.primary,
-    },
-    generateButtonText: {
-        color: colors.text.inverse,
-        fontSize: 16,
-        fontWeight: '700',
-    },
-    // Preview Step Styles
-    programHeader: {
-        marginBottom: spacing.xl,
-    },
-    programName: {
-        fontFamily: fonts.heading,
-        fontSize: 26,
-        lineHeight: 32,
-        color: colors.text.primary,
-        marginBottom: 6,
-    },
-    programDescription: {
-        fontSize: 14,
-        color: colors.text.secondary,
-        lineHeight: 21,
-        marginBottom: spacing.md,
-    },
-    programMeta: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    metaItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 999,
-        backgroundColor: colors.background.elevated,
-    },
-    metaText: {
-        fontSize: 13,
-        color: colors.text.secondary,
-        fontWeight: '500',
-    },
-    workoutCard: {
-        backgroundColor: colors.background.card,
-        borderRadius: 24,
-        padding: 16,
-        marginBottom: 14,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    workoutHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 8,
-    },
-    dayBadge: {
-        backgroundColor: colors.tint.accentBg,
-        minHeight: 40,
-        paddingHorizontal: 12,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dayBadgeText: {
-        fontFamily: fonts.heading,
-        color: colors.tint.accentText,
-        fontSize: 13,
-    },
-    workoutName: {
-        flex: 1,
-        fontFamily: fonts.heading,
-        fontSize: 17,
-        lineHeight: 22,
-        color: colors.text.primary,
-    },
-    workoutFocus: {
-        fontSize: 13,
-        color: colors.text.tertiary,
-        marginBottom: spacing.md,
-    },
-    exerciseRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        marginBottom: 10,
-    },
-    exerciseDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: colors.accent.primary,
-        marginTop: 7,
-        marginRight: 10,
-    },
-    exerciseInfo: {
-        flex: 1,
-    },
-    exerciseName: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: colors.text.primary,
-        marginBottom: 2,
-    },
-    exerciseDetails: {
-        fontSize: 13,
-        color: colors.text.tertiary,
-    },
-    actionButtonsContainer: {
-        flexDirection: 'row',
-        gap: 10,
-        paddingTop: spacing.sm,
-        paddingBottom: 100,
-    },
-    secondaryButton: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        height: 54,
-        borderRadius: 27,
-        backgroundColor: colors.background.elevated,
-    },
-    secondaryButtonText: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: colors.text.primary,
-    },
-    primaryButton: {
-        flex: 1.6,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        height: 54,
-        borderRadius: 27,
-        backgroundColor: colors.accent.primary,
-    },
-    primaryButtonText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: colors.text.inverse,
-    },
+    container: { flex: 1, backgroundColor: colors.background.primary },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: 10 },
+    headerTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.text.primary },
+    back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary, alignItems: 'center', justifyContent: 'center' },
+    content: { paddingHorizontal: spacing.xl, paddingTop: 8, paddingBottom: 28, gap: 28 },
+    contentPlan: { gap: 14 },
+    sectionTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, color: colors.text.primary },
+    muted: { fontSize: 13, lineHeight: 18, color: colors.text.tertiary },
+    row: { flexDirection: 'row', gap: 8 },
+    changes: { gap: 8, paddingHorizontal: 4 },
+    change: { flexDirection: 'row', gap: 10 },
+    changeText: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.text.secondary },
+    hero: { backgroundColor: colors.accent.primary, borderRadius: 26, padding: 18, gap: 6 },
+    heroTag: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.text.inverse, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 14, marginBottom: 4 },
+    heroTagText: { fontSize: 13, fontWeight: '700', color: colors.accent.primary },
+    heroTitle: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, color: colors.text.inverse },
+    heroText: { fontSize: 14, lineHeight: 20, color: colors.tint.heroSub },
+    stats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    stat: { flex: 1, backgroundColor: 'rgba(0,0,0,0.08)', borderRadius: 16, paddingVertical: 11, paddingHorizontal: 6, alignItems: 'center' },
+    statValue: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 25, color: colors.text.inverse },
+    statLabel: { fontSize: 12, lineHeight: 16, color: colors.tint.heroSub, textAlign: 'center' },
+    panel: { backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary, borderRadius: 24, padding: 16, gap: 16 },
+    panelHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    panelTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 23, color: colors.text.primary },
+    footer: { flexDirection: 'row', gap: 10, paddingHorizontal: spacing.xl, paddingTop: 12, backgroundColor: colors.background.secondary, borderTopWidth: 1, borderTopColor: colors.border.primary },
+    button: { flex: 1, height: 54, borderRadius: 27, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+    primary: { backgroundColor: colors.accent.primary },
+    secondary: { backgroundColor: colors.background.elevated },
+    buttonText: { fontSize: 16, fontWeight: '700' },
 });

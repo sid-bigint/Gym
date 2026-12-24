@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LogBox } from "react-native";
 import { GlobalAlert } from "../src/components/GlobalAlert";
 import { initDatabase } from "../src/db/database";
+import { useWorkoutStore } from "../src/store/useWorkoutStore";
 import { useAlertStore } from "../src/store/useAlertStore";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useUserStore } from "../src/store/useUserStore";
@@ -53,6 +54,7 @@ export default function RootLayout() {
 
         await loadUser();
         console.log('User loaded');
+        await useWorkoutStore.getState().restoreActiveWorkout();
         if (account === 'ask') askWhichDataToKeep();
 
         // Schedule daily reminders (runs once per day, no-ops if already done)

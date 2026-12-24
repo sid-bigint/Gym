@@ -1,3 +1,4 @@
+import { useBottomSpace } from '../hooks/useBottomSpace';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
@@ -19,7 +20,15 @@ import { useTheme } from '../store/useTheme';
 import { Exercise } from '../types';
 import { fonts, spacing, borderRadius, modalTopPadding } from '../constants/theme';
 import { Button } from './Button';
+import { canDo, EQUIPMENT } from '../engine/equipment';
+import { profileOf } from '../engine/profile';
+import { searchExercises } from '../engine/search';
+import { suggestNext } from '../engine/session';
+import { useTrainingHistory } from '../services/trainingHistory';
+import { useSuggestable } from '../hooks/useSuggestable';
+import { maxLevelFor, useEquipmentSet, useTrainingPrefs } from '../store/useTrainingPrefs';
 import { useWorkoutStore } from '../store/useWorkoutStore';
+import { SuggestionList } from './workout/parts';
 import { CreateExerciseModal } from './CreateExerciseModal';
 import { ExerciseDetailsModal } from './ExerciseDetailsModal';
 
@@ -64,83 +73,6 @@ const POPULAR_EXERCISES = [
     "Mountain Climber",
 ];
 
-// Fundamental exercises that should bubble to the top
-const COMMON_KEYWORDS = [
-    'bench press', 'squat', 'deadlift', 'pull up', 'push up', 
-    'overhead press', 'bicep curl', 'tricep extension', 'leg press',
-    'lunge', 'lat pulldown', 'barbell row', 'dumbbell row', 'crunch', 'plank', 'dip', 'shrug'
-];
-
-// Map rigid DB names to common aliases so users can find them easily
-const EXERCISE_ALIASES: Record<string, string[]> = {
-    // Back
-    "Wide-Grip Lat Pulldown": ["lat pulldown", "pulldown", "back pulldown"],
-    "Close-Grip Front Lat Pulldown": ["lat pulldown", "close grip pulldown"],
-    "Seated Cable Rows": ["seated cable row", "cable row", "low row", "machine row"],
-    "One-Arm Dumbbell Row": ["dumbbell row", "single arm row"],
-    "Bent Over Two-Dumbbell Row": ["dumbbell row", "db row"],
-    "Bent Over Barbell Row": ["barbell row", "bent over row"],
-    "Pullups": ["pull up", "pullup", "pull-up", "chin up", "chinup"],
-    "Face Pull": ["face pull", "face pulls", "cable face pull"],
-    "Barbell Shrug": ["shrug", "shrugs", "barbell shrug"],
-    "Dumbbell Shrug": ["shrug", "db shrug"],
-
-    // Chest
-    "Barbell Bench Press - Medium Grip": ["bench press", "flat bench", "chest press", "barbell bench"],
-    "Barbell Incline Bench Press - Medium Grip": ["incline bench", "incline bench press", "incline press"],
-    "Dumbbell Bench Press": ["dumbbell bench", "db bench press"],
-    "Incline Dumbbell Press": ["incline dumbbell press", "incline db press"],
-    "Cable Crossover": ["cable fly", "chest fly", "cable crossovers"],
-    "Dumbbell Flyes": ["dumbbell fly", "db fly"],
-    "Butterfly": ["pec deck", "chest fly machine", "machine fly"],
-    "Pushups": ["push up", "pushup", "push-up", "press up"],
-    "Dips - Chest Version": ["dips", "chest dips"],
-
-    // Shoulders
-    "Standing Military Press": ["overhead press", "shoulder press", "military press", "standing press"],
-    "Arnold Dumbbell Press": ["arnold press"],
-    "Side Lateral Raise": ["lateral raise", "side raise", "shoulder raise", "dumbbell lateral raise"],
-    "Front Dumbbell Raise": ["front raise", "front shoulder raise"],
-    "Reverse Machine Flyes": ["reverse fly", "rear delt fly", "machine reverse fly"],
-    "Standing Dumbbell Upright Row": ["upright row", "db upright row"],
-
-    // Legs
-    "Barbell Full Squat": ["squat", "back squat", "barbell squat"],
-    "Barbell Squat": ["squat", "back squat"],
-    "Front Barbell Squat": ["front squat"],
-    "Leg Press": ["leg press", "machine leg press"],
-    "Leg Extensions": ["leg extension", "quad extension"],
-    "Seated Leg Curl": ["leg curl", "hamstring curl", "seated curl"],
-    "Lying Leg Curls": ["leg curl", "hamstring curl", "lying curl"],
-    "Romanian Deadlift": ["stiff leg deadlift", "rdl"],
-    "Barbell Deadlift": ["deadlift", "conventional deadlift", "dl"],
-    "Barbell Hip Thrust": ["hip thrust", "glute bridge", "barbell hip thrust"],
-    "Dumbbell Lunges": ["lunges", "dumbbell lunge", "walking lunge"],
-    "Split Squats": ["split squat", "bulgarian split squat"],
-    "Standing Calf Raises": ["calf raise", "standing calf raise", "calf raises"],
-    "Seated Calf Raise": ["calf raise", "seated calf raise"],
-    "Thigh Abductor": ["hip abductor", "abductor machine", "outer thigh"],
-    "Thigh Adductor": ["hip adductor", "adductor machine", "inner thigh"],
-    "Glute Kickback": ["glute kickback", "donkey kick"],
-
-    // Arms
-    "Barbell Curl": ["bicep curl", "biceps curl", "straight bar curl"],
-    "Dumbbell Alternate Bicep Curl": ["dumbbell curl", "db curl", "bicep curl"],
-    "Alternate Hammer Curl": ["hammer curl", "dumbbell hammer curl"],
-    "Preacher Curl": ["preacher curl", "ez bar curl"],
-    "Triceps Pushdown": ["tricep pushdown", "straight bar pushdown", "cable pushdown"],
-    "Triceps Pushdown - Rope Attachment": ["tricep pushdown", "rope pushdown", "rope extension"],
-    "Lying Triceps Press": ["skullcrusher", "skull crusher", "french press", "lying tricep extension"],
-    "Dips - Triceps Version": ["dips", "tricep dips"],
-
-    // Core & Other
-    "Crunches": ["crunch", "ab crunch"],
-    "Cable Crunch": ["cable crunch", "kneeling cable crunch"],
-    "Plank": ["plank", "planks"],
-    "Russian Twist": ["russian twist"],
-    "Farmer's Walk": ["farmers walk", "farmer carry"]
-};
-
 interface ExerciseSelectorProps {
     onClose: () => void;
     onSelect: (exercises: Exercise[]) => void;
@@ -148,9 +80,11 @@ interface ExerciseSelectorProps {
     multiSelect?: boolean;
     buttonLabel?: string;
     onExerciseLongPress?: (ex: Exercise) => void;
+    /** Exercises already in the workout: hidden from the list, but the suggestions build on them. */
+    alreadyIn?: number[];
 }
 
-const getTerms = (value: string) => value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+const NONE: number[] = [];
 
 interface ExerciseRowProps {
     item: Exercise;
@@ -233,11 +167,24 @@ export const ExerciseSelector = ({
     multiSelect = true,
     buttonLabel = "Done",
     onExerciseLongPress,
+    alreadyIn = NONE,
 }: ExerciseSelectorProps) => {
     const loadExercises = useWorkoutStore(state => state.loadExercises);
-    const exercises = useWorkoutStore(state => state.exercises);
+    const library = useWorkoutStore(state => state.exercises);
+    const suggestable = useSuggestable();
+    const { level, saved, equipment } = useTrainingPrefs();
+    const have = useEquipmentSet();
+    const history = useTrainingHistory(library);
+    const canFilterEquipment = saved && equipment.length < EQUIPMENT.length;
+    const [onlyMine, setOnlyMine] = useState(canFilterEquipment);
+    const hiddenKey = alreadyIn.join(',');
+    const exercises = useMemo(() => {
+        const hidden = new Set(hiddenKey.split(',').map(Number));
+        return library.filter(ex => !hidden.has(ex.id) && (!onlyMine || ex.isCustom || canDo(profileOf(ex), have)));
+    }, [library, hiddenKey, onlyMine, have]);
     const deleteExercise = useWorkoutStore(state => state.deleteExercise);
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [selectedIds, setSelectedIds] = useState<number[]>(initialSelected);
@@ -256,10 +203,10 @@ export const ExerciseSelector = ({
     const initialSelectedKey = initialSelected.join(',');
 
     useEffect(() => {
-        if (exercises.length === 0) {
+        if (library.length === 0) {
             loadExercises();
         }
-    }, []);
+    }, [library.length, loadExercises]);
 
     useEffect(() => {
         setSelectedIds(initialSelected);
@@ -276,10 +223,19 @@ export const ExerciseSelector = ({
 
     const selectedExercises = useMemo(
         () => selectedIds
-            .map(id => exercises.find(ex => ex.id === id))
+            .map(id => library.find(ex => ex.id === id))
             .filter((ex): ex is Exercise => Boolean(ex)),
-        [exercises, selectedIds]
+        [library, selectedIds]
     );
+
+    const suggestions = useMemo(() => {
+        if (!multiSelect || library.length === 0) return [];
+        const before = hiddenKey.split(',').map(id => library.find(ex => ex.id === Number(id))).filter((ex): ex is Exercise => Boolean(ex));
+        const picked = [...before, ...selectedExercises].map(exercise => ({ exercise, sets: 3 }));
+        // Nothing picked and nothing trained yet: the popular list is a better start.
+        if (picked.length === 0 && history.exercises.size === 0) return [];
+        return suggestNext({ picked, library: suggestable, have, history, limit: 3, maxLevel: maxLevelFor(level) });
+    }, [multiSelect, library, suggestable, hiddenKey, selectedExercises, history, have, level]);
 
     const popularList = useMemo(() => {
         const byName = new Map<string, Exercise>();
@@ -300,116 +256,10 @@ export const ExerciseSelector = ({
     const filteredList = useMemo(() => {
         if (isPopular) return popularList;
 
-        let normalizedQuery = deferredQuery.toLowerCase().trim();
-        
-        // Fix common user misspellings/misnomers before processing
-        normalizedQuery = normalizedQuery.replace('lateral pulldown', 'lat pulldown');
-        normalizedQuery = normalizedQuery.replace('rdl', 'romanian deadlift');
-        normalizedQuery = normalizedQuery.replace('ohp', 'overhead press');
-        normalizedQuery = normalizedQuery.replace(/^db\s/g, 'dumbbell ');
-        normalizedQuery = normalizedQuery.replace(/^bb\s/g, 'barbell ');
-        
-        const terms = getTerms(normalizedQuery);
-
-        const resultsWithScores = exercises.map(ex => {
-            const aliases = EXERCISE_ALIASES[ex.name] || [];
-            
-            const searchableText = [
-                ex.name,
-                ...aliases
-            ].join(' ').toLowerCase();
-
-            // Broad searchable includes muscle group and type for wider matching
-            const broadSearchable = [
-                searchableText,
-                ex.muscleGroup,
-                ex.type,
-                ex.target || ''
-            ].join(' ').toLowerCase();
-
-            let score = 0;
-
-            const matchesCategory = selectedCategory === "All" || ex.muscleGroup === selectedCategory;
-            const matchesType = selectedType === "All" || ex.type === selectedType;
-
-            if (!matchesCategory || !matchesType) return { ex, score: -1 };
-
-            if (terms.length === 0) {
-                score = 1; // Default visibility
-            } else {
-                // 1. Massive points for full exact match (either in name or alias)
-                if (searchableText.includes(normalizedQuery)) {
-                    score += 500;
-                }
-
-                // 2. High points if ALL search terms are found (strict AND match)
-                const hasAllTerms = terms.every(term => broadSearchable.includes(term));
-                if (hasAllTerms) score += 100;
-
-                // 3. Partial points for EACH matched term (resilient OR match for typos)
-                let matchedTerms = 0;
-                terms.forEach(term => {
-                    if (broadSearchable.includes(term)) {
-                        score += 15;
-                        matchedTerms++;
-                    }
-                });
-
-                // Fail if absolutely nothing matches
-                if (matchedTerms === 0 && !hasAllTerms && !searchableText.includes(normalizedQuery)) {
-                    score = 0;
-                }
-            }
-
-            return { ex, score };
-        }).filter(item => item.score > 0);
-
-        // Sort by our intelligent score first, then by relevance fallbacks
-        resultsWithScores.sort((aItem, bItem) => {
-            // 1. Primary Sort: Algorithm Score (Desc)
-            if (aItem.score !== bItem.score) {
-                return bItem.score - aItem.score;
-            }
-
-            const a = aItem.ex;
-            const b = bItem.ex;
-            const aNameLower = a.name.toLowerCase();
-            const bNameLower = b.name.toLowerCase();
-            
-            if (deferredQuery) {
-                const queryLower = normalizedQuery;
-                
-                // 2. Exact match gets ultimate priority
-                if (aNameLower === queryLower && bNameLower !== queryLower) return -1;
-                if (bNameLower === queryLower && aNameLower !== queryLower) return 1;
-
-                // 3. Starts-with match gets high priority
-                const aStartsWith = aNameLower.startsWith(queryLower);
-                const bStartsWith = bNameLower.startsWith(queryLower);
-                if (aStartsWith && !bStartsWith) return -1;
-                if (bStartsWith && !aStartsWith) return 1;
-            }
-
-            // 4. User's custom exercises get prioritized
-            if (a.isCustom && !b.isCustom) return -1;
-            if (b.isCustom && !a.isCustom) return 1;
-
-            // 5. Common/Fundamental exercises get prioritized over obscure ones
-            const aIsCommon = COMMON_KEYWORDS.some(k => aNameLower.includes(k));
-            const bIsCommon = COMMON_KEYWORDS.some(k => bNameLower.includes(k));
-            if (aIsCommon && !bIsCommon) return -1;
-            if (bIsCommon && !aIsCommon) return 1;
-
-            // 6. Shorter names generally imply a more fundamental exercise
-            if (a.name.length !== b.name.length) {
-                return a.name.length - b.name.length;
-            }
-
-            // 7. Alphabetical fallback
-            return a.name.localeCompare(b.name);
-        });
-
-        return resultsWithScores.map(item => item.ex);
+        return searchExercises(
+            exercises.filter(ex => (selectedCategory === 'All' || ex.muscleGroup === selectedCategory) && (selectedType === 'All' || ex.type === selectedType)),
+            deferredQuery
+        );
     }, [exercises, deferredQuery, selectedCategory, selectedType, isPopular, popularList]);
 
     // A different list starts from the top.
@@ -521,7 +371,7 @@ export const ExerciseSelector = ({
 
     const hasTypeFilter = selectedType !== 'All';
     const listTitle = isPopular
-        ? 'Popular'
+        ? (suggestions.length === 0 ? 'Popular' : selectedIds.length + alreadyIn.length > 0 ? 'Goes well with your picks' : 'Rested and ready')
         : hasFilters
             ? `${filteredList.length} ${filteredList.length === 1 ? 'result' : 'results'}`
             : 'All exercises';
@@ -650,6 +500,17 @@ export const ExerciseSelector = ({
 
             <View style={styles.listBar}>
                 <Text style={styles.listTitle} numberOfLines={1}>{listTitle}</Text>
+                {canFilterEquipment && (
+                    <TouchableOpacity
+                        style={styles.activeFilter}
+                        onPress={() => setOnlyMine(v => !v)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: onlyMine }}
+                    >
+                        <Ionicons name={onlyMine ? 'checkbox' : 'square-outline'} size={15} color={colors.tint.accentText} />
+                        <Text style={styles.activeFilterText}>My equipment</Text>
+                    </TouchableOpacity>
+                )}
                 {hasTypeFilter && (
                     <TouchableOpacity
                         style={styles.activeFilter}
@@ -685,6 +546,12 @@ export const ExerciseSelector = ({
                 maxToRenderPerBatch={10}
                 updateCellsBatchingPeriod={50}
                 windowSize={7}
+                ListHeaderComponent={isPopular && suggestions.length > 0 ? (
+                    <View style={styles.suggestions}>
+                        <SuggestionList suggestions={suggestions} onAdd={toggleSelection} onDetails={handleDetails} />
+                        <Text style={styles.listTitle}>Popular</Text>
+                    </View>
+                ) : null}
                 ListFooterComponent={
                     isPopular ? (
                         <TouchableOpacity style={styles.showAllButton} onPress={() => setShowAll(true)} accessibilityRole="button">
@@ -716,7 +583,7 @@ export const ExerciseSelector = ({
             />
 
             {multiSelect && (
-                <Animated.View style={[styles.stickyFooter, { transform: [{ translateY: footerAnim }] }]}>
+                <Animated.View style={[styles.stickyFooter, { paddingBottom: bottomSpace, transform: [{ translateY: footerAnim }] }]}>
                     {selectedExercises.length > 0 && (
                         <>
                             <View style={styles.footerSummary}>
@@ -774,6 +641,10 @@ export const ExerciseSelector = ({
 };
 
 const createStyles = (colors: any) => StyleSheet.create({
+    suggestions: {
+        gap: 12,
+        marginBottom: 12,
+    },
     selectionView: {
         flex: 1,
         backgroundColor: colors.background.primary,

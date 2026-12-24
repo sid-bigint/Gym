@@ -1,5 +1,6 @@
+import { KeyboardAvoider } from '../../KeyboardAvoider';
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
@@ -45,7 +46,7 @@ export function SavedMealSheet({ meal, actionLabel, busy, onUse, onEdit, onDelet
 
     return (
         <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-            <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <KeyboardAvoider style={styles.overlay}>
                 <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} accessibilityLabel="Close" />
                 <View style={[styles.sheet, { backgroundColor: colors.background.primary, borderColor: colors.border.primary, paddingBottom: typing ? 12 : insets.bottom + 16 }]}>
                     <View style={styles.header}>
@@ -105,7 +106,7 @@ export function SavedMealSheet({ meal, actionLabel, busy, onUse, onEdit, onDelet
                         <Text style={[styles.actionText, { color: usable.length ? colors.text.inverse : colors.text.tertiary }]}>{actionLabel}</Text>
                     </TouchableOpacity>}
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardAvoider>
         </Modal>
     );
 }

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useBottomSpace } from '../../src/hooks/useBottomSpace';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Platform, TextInput, Modal, Animated } from 'react-native';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useTheme } from '../../src/store/useTheme';
@@ -7,24 +8,28 @@ import { router, Stack } from 'expo-router';
 import { fonts, spacing, modalTopPadding } from '../../src/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PREDEFINED_BUNDLES } from '../../src/data/exploreBundles';
+import { ExerciseDetailsModal } from '../../src/components/ExerciseDetailsModal';
+import { CardioPicker } from '../../src/components/workout/CardioPicker';
+import { EquipmentPicker } from '../../src/components/workout/EquipmentPicker';
+import { Chip, ExerciseThumb, targetText, TipBox } from '../../src/components/workout/parts';
+import { EQUIPMENT } from '../../src/engine/equipment';
+import { isCardioBlock, pickCardio } from '../../src/engine/cardio';
+import { adaptProgram, missingText, rankPrograms } from '../../src/engine/programs';
+import { useAlertStore } from '../../src/store/useAlertStore';
+import { useEquipmentSet, useTrainingPrefs } from '../../src/store/useTrainingPrefs';
+import type { Exercise } from '../../src/types';
 
-// Rough muscle-group guess for program exercises that aren't in the built-in library.
-const guessMuscleGroup = (name: string): string => {
-    const n = name.toLowerCase();
-    if (/squat|lunge|leg|calf|glute|hip|clam|jump|step|box|hamstring|adduct|ankle|knee/.test(n)) return 'Legs';
-    if (/plank|crunch|sit|twist|wiper|hollow|bird|superman|dragon|wheel|l-sit|woodchop|pallof|cat /.test(n)) return 'Core';
-    if (/press|dip|push|fly|chest/.test(n)) return 'Chest';
-    if (/row|pull|face|lat|back/.test(n)) return 'Back';
-    if (/curl|tricep|bicep|wrist|pinch|carry/.test(n)) return 'Arms';
-    if (/shoulder|raise|delt|rotation/.test(n)) return 'Shoulders';
-    return 'Cardio/Full Body';
-};
-
-
+const EVERYTHING = new Set(EQUIPMENT.map(e => e.value));
 
 export default function ExploreRoutinesScreen() {
     const { colors } = useTheme();
-    const { exercises, routines, loadExercises, createRoutine, addExercise } = useWorkoutStore();
+    const bottomSpace = useBottomSpace(20);
+    const { exercises, routines, loadExercises, loadRoutines, createProgram } = useWorkoutStore();
+    const { equipment, level, goal, days, minutes, saved, avoid, cardio, update } = useTrainingPrefs();
+    const have = useEquipmentSet();
+    const [showEquipment, setShowEquipment] = useState(false);
+    const [adapt, setAdapt] = useState(true);
+    const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
     const [selectedType, setSelectedType] = useState('All');
     const [selectedLevel, setSelectedLevel] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
@@ -38,86 +43,61 @@ export default function ExploreRoutinesScreen() {
     const types = ['All', ...new Set(PREDEFINED_BUNDLES.map(t => t.type))];
     const levels = ['All', 'Beginner', 'Intermediate', 'Advanced'];
 
-    const recommendedIds = ['ppl-bundle', 'abs-core-sculpt', 'beginner-strength-5x5', 'dumbbell-only', 'upper-lower-bundle'];
-
     useEffect(() => {
         loadExercises();
-    }, []);
+        loadRoutines();
+    }, [loadExercises, loadRoutines]);
 
-    const filteredBundles = PREDEFINED_BUNDLES.filter(t => {
-        const matchesType = selectedType === 'All' || t.type === selectedType;
-        const matchesLevel = selectedLevel === 'All' || t.level === selectedLevel;
-        const query = searchQuery.toLowerCase();
-
-        const matchesSearch = t.name.toLowerCase().includes(query) ||
-            t.description.toLowerCase().includes(query) ||
-            t.level.toLowerCase().includes(query) ||
-            t.type.toLowerCase().includes(query) ||
-            t.muscles.some(m => m.toLowerCase().includes(query));
-
-        return matchesType && matchesLevel && matchesSearch;
-    }).sort((a, b) => {
-        // Only prioritize recommended bundles when Type is All and Search is empty
-        if (selectedType === 'All' && searchQuery === '') {
-            const indexA = recommendedIds.indexOf(a.id);
-            const indexB = recommendedIds.indexOf(b.id);
-
-            // If both are recommended, sort by the recommendedIds order
-            if (indexA !== -1 && indexB !== -1) {
-                return indexA - indexB;
-            }
-            // If a is recommended, it comes first
-            if (indexA !== -1) return -1;
-            // If b is recommended, it comes first
-            if (indexB !== -1) return 1;
-        }
-        // Otherwise keep original order (or you could filter by other things here)
-        return 0;
+    // Best match for this person first.
+    const ranked = useMemo(
+        () => rankPrograms(PREDEFINED_BUNDLES, exercises, { level, goal, days, minutes, have }),
+        [exercises, level, goal, days, minutes, have]
+    );
+    const filteredBundles = ranked.filter(({ program: t }) => {
+        const query = searchQuery.trim().toLowerCase();
+        return (selectedType === 'All' || t.type === selectedType)
+            && (selectedLevel === 'All' || t.level === selectedLevel || t.level === 'All')
+            && [t.name, t.description, t.level, t.type, ...t.muscles].some(text => text.toLowerCase().includes(query));
     });
 
+    const selectedMatch = ranked.find(r => r.program.id === selectedBundle?.id);
+    const preview = useMemo(
+        () => (selectedBundle ? adaptProgram<Exercise>(selectedBundle, exercises, adapt ? have : EVERYTHING) : null),
+        [selectedBundle, exercises, have, adapt]
+    );
+
+    // Programs that are cardio already, or only stretching, do not need more at the end.
+    const takesCardio = !!selectedBundle && !['Cardio', 'Mobility'].includes(selectedBundle.type);
+    const cardioFor = useMemo(() => {
+        if (!preview || !takesCardio || cardio === 0) return [];
+        const used: number[] = [];
+        return preview.routines.map(routine => {
+            const lifted = routine.exercises.map(e => e.exercise);
+            const block = lifted.some(isCardioBlock) ? null : pickCardio(exercises, { have, minutes: cardio, goal, avoid, lifted, used });
+            if (block) used.push(block.exercise.id);
+            return block;
+        });
+    }, [preview, takesCardio, cardio, exercises, have, goal, avoid]);
+
     const handleApplyBundle = async (bundle: typeof PREDEFINED_BUNDLES[0]) => {
+        if (!preview) return;
+        if (routines.some(r => r.programId === bundle.id)) {
+            useAlertStore.getState().showAlert('Already added', `${bundle.name} is already in your workouts.`);
+            return;
+        }
         try {
-            let addedCount = 0;
-            const existingRoutineNames = routines.map(r => r.name.toLowerCase());
-
-            for (const routineTemplate of bundle.routines) {
-                // Skip if routine already exists
-                if (existingRoutineNames.includes(routineTemplate.name.toLowerCase())) {
-                    console.log(`Skipping duplicate routine: ${routineTemplate.name}`);
-                    continue;
-                }
-
-                const routineExercises: { exerciseId: number; sets: number; reps: number }[] = [];
-                for (const te of routineTemplate.exercises) {
-                    // Look in the live store each time so exercises created earlier in this loop are found.
-                    let ex = useWorkoutStore.getState().exercises.find(e => e.name.toLowerCase() === te.name.toLowerCase());
-                    if (!ex) {
-                        // Not in the built-in library: create it as a custom exercise instead of dropping it.
-                        ex = await addExercise({
-                            name: te.name,
-                            muscleGroup: guessMuscleGroup(te.name),
-                            type: 'Other',
-                            instructions: [],
-                            images: [],
-                        });
-                    }
-                    routineExercises.push({ exerciseId: ex.id, sets: te.sets, reps: te.reps });
-                }
-
-                if (routineExercises.length > 0) {
-                    await createRoutine(routineTemplate.name, routineExercises, bundle.id);
-                    addedCount++;
-                }
-            }
-
-            if (addedCount === 0) {
-                // Use a simpler alert for errors or just ignore/toast if possible, but for now specific error alert is fine
-                // or we can reuse the modal for failure? The user specifically asked for "alert that comes AFTER ADDING"
-                alert("These routines are already in your library.");
-                return;
-            }
-
-            setAddedRoutinesCount(addedCount);
+            await createProgram(bundle.id, preview.routines.map((routine, i) => ({
+                name: routine.name,
+                exercises: [...routine.exercises.map(e => ({
+                    exerciseId: e.exercise.id,
+                    sets: e.sets,
+                    reps: e.reps,
+                    // Low-rep strength work stays exact; the rest gets a small range to grow into.
+                    repsMax: e.reps > 6 && !isCardioBlock(e.exercise) ? e.reps + 2 : e.reps,
+                })), ...(cardioFor[i] ? [{ exerciseId: cardioFor[i]!.exercise.id, sets: 1, reps: cardio, repsMax: cardio }] : [])],
+            })));
+            setSelectedBundle(null);
+            setAddedRoutinesCount(preview.routines.length);
             setShowSuccessModal(true);
             Animated.spring(modalScale, {
                 toValue: 1,
@@ -125,10 +105,9 @@ export default function ExploreRoutinesScreen() {
                 speed: 20,
                 bounciness: 10
             }).start();
-
         } catch (error) {
             console.error(error);
-            alert("Failed to add routines.");
+            useAlertStore.getState().showAlert('Could not add', 'Something went wrong while adding this program. Please try again.');
         }
     };
 
@@ -231,14 +210,30 @@ export default function ExploreRoutinesScreen() {
                     ))}
                 </ScrollView>
 
-                <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Official programs</Text>
-                    <Text style={[styles.sectionSubtitle, { color: colors.text.tertiary }]}>Curated by experts for maximum results</Text>
+                {/* Equipment decides what matches and what gets swapped */}
+                <View style={styles.equipment}>
+                    <Chip
+                        label={equipment.length === EQUIPMENT.length ? 'Equipment: full gym' : equipment.length === 0 ? 'Equipment: none' : `Equipment: ${equipment.length} selected`}
+                        icon={showEquipment ? 'chevron-up' : 'options-outline'}
+                        selected={false}
+                        onPress={() => setShowEquipment(v => !v)}
+                    />
+                    {showEquipment && <EquipmentPicker value={equipment} onChange={value => update({ equipment: value })} />}
                 </View>
+
+                <View style={styles.sectionHeader}>
+                    <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>{saved ? 'Best for you first' : 'Ready-made programs'}</Text>
+                    <Text style={[styles.sectionSubtitle, { color: colors.text.tertiary }]}>
+                        {saved ? `Based on your ${level} level, ${days} days and equipment` : 'Build a plan once and these will be sorted for you'}
+                    </Text>
+                </View>
+                {filteredBundles.length === 0 && (
+                    <View style={styles.equipment}><TipBox text="No program matches this search. Try fewer filters." /></View>
+                )}
 
                 {/* Bundle Cards */}
                 <View style={styles.cardsContainer}>
-                    {filteredBundles.map(bundle => (
+                    {filteredBundles.map(({ program: bundle, match, reasons, missing }) => (
                         <View
                             key={bundle.id}
                             style={[styles.hevyCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
@@ -251,15 +246,22 @@ export default function ExploreRoutinesScreen() {
                                             <Text style={[styles.metaText, { color: colors.text.tertiary }]}>{bundle.level} • {bundle.routines.length} workouts</Text>
                                         </View>
                                     </View>
-                                    <View style={[styles.officialBadge, { backgroundColor: colors.tint.accentBg }]}>
-                                        <Ionicons name="shield-checkmark" size={14} color={colors.tint.accentText} />
-                                        <Text style={[styles.officialText, { color: colors.tint.accentText }]}>Official</Text>
-                                    </View>
+                                    {saved && match >= 55 && (
+                                        <View style={[styles.officialBadge, { backgroundColor: colors.tint.accentBg }]}>
+                                            <Text style={[styles.officialText, { color: colors.tint.accentText }]}>{match}% match</Text>
+                                        </View>
+                                    )}
                                 </View>
 
                                 <Text style={[styles.hevyDescription, { color: colors.text.secondary }]}>
                                     {bundle.description}
                                 </Text>
+
+                                {saved && (reasons.length > 0 || missing.length > 0) && (
+                                    <Text style={[styles.why, { color: missing.length > 0 ? colors.tint.orangeText : colors.tint.accentText }]}>
+                                        {missing.length > 0 ? `Uses ${missingText(missing)}. We can swap those for you` : reasons.join(' · ')}
+                                    </Text>
+                                )}
 
                                 <View style={styles.muscleTagContainer}>
                                     {bundle.muscles.map(muscle => (
@@ -405,7 +407,7 @@ export default function ExploreRoutinesScreen() {
                                 <View style={[styles.statsRow, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                     <View style={styles.statItem}>
                                         <Ionicons name="calendar-outline" size={20} color={colors.text.tertiary} />
-                                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{selectedBundle.routines.length} days</Text>
+                                        <Text style={[styles.statValue, { color: colors.text.primary }]}>{selectedBundle.routines.length} {selectedBundle.routines.length === 1 ? 'day' : 'days'}</Text>
                                     </View>
                                     <View style={[styles.dividerVertical, { backgroundColor: colors.border.primary }]} />
                                     <View style={styles.statItem}>
@@ -429,71 +431,71 @@ export default function ExploreRoutinesScreen() {
                                     </Text>
                                 </View>
 
+                                {/* Swaps for missing equipment */}
+                                {!!selectedMatch?.missing.length && (
+                                    <View style={[styles.section, { gap: 12 }]}>
+                                        <TipBox
+                                            text={adapt
+                                                ? `${preview?.swapped ?? 0} ${preview?.swapped === 1 ? 'exercise was' : 'exercises were'} swapped, because the original needs ${missingText(selectedMatch.missing)}.${preview?.dropped.length ? ` No replacement for: ${preview.dropped.join(', ')}.` : ''}`
+                                                : `The original needs ${missingText(selectedMatch.missing)}, which you have not selected.`}
+                                        />
+                                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                                            <Chip grow label="For my equipment" selected={adapt} onPress={() => setAdapt(true)} />
+                                            <Chip grow label="Original" selected={!adapt} onPress={() => setAdapt(false)} />
+                                        </View>
+                                    </View>
+                                )}
+
+                                {takesCardio && (
+                                    <View style={[styles.section, { gap: 12 }]}>
+                                        <Text style={[styles.detailHeading, { color: colors.text.primary, marginBottom: 0 }]}>Cardio at the end?</Text>
+                                        <CardioPicker value={cardio} onChange={value => update({ cardio: value })} />
+                                    </View>
+                                )}
+
                                 {/* Routine Breakdown */}
                                 <View style={styles.section}>
                                     <Text style={[styles.detailHeading, { color: colors.text.primary }]}>Schedule</Text>
                                     <View style={{ gap: 12 }}>
-                                        {selectedBundle.routines.map((routine, index) => (
+                                        {preview?.routines.map((routine, index) => (
                                             <View key={index} style={[styles.routineCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                                                 <View style={styles.routineHeader}>
                                                     <View style={[styles.dayBadge, { backgroundColor: colors.tint.accentBg }]}>
                                                         <Text style={[styles.dayText, { color: colors.tint.accentText }]}>Day {index + 1}</Text>
                                                     </View>
                                                     <Text style={[styles.routineName, { color: colors.text.primary }]}>{routine.name}</Text>
+                                                    <Text style={{ fontSize: 13, color: colors.text.tertiary }}>{routine.minutes + (cardioFor[index] ? cardio : 0)} min</Text>
                                                 </View>
                                                 <View style={{ marginTop: 12, gap: 12 }}>
-                                                    {routine.exercises.map((ex, i) => {
-                                                        // Find full exercise data to get image
-                                                        const fullExercise = exercises.find(e => e.name.toLowerCase() === ex.name.toLowerCase());
-
-                                                        return (
-                                                            <View key={i} style={{
-                                                                flexDirection: 'row',
-                                                                alignItems: 'center',
-                                                                backgroundColor: colors.background.elevated,
-                                                                padding: 10,
-                                                                borderRadius: 18
-                                                            }}>
-                                                                {/* Exercise Image */}
-                                                                <View style={{
-                                                                    width: 48,
-                                                                    height: 48,
-                                                                    borderRadius: 14,
-                                                                    // Exercise pictures have a white background, so they sit on a white tile
-                                                                    backgroundColor: fullExercise?.images?.[0] ? '#FFFFFF' : colors.tint.blueBg,
-                                                                    marginRight: 12,
-                                                                    overflow: 'hidden',
-                                                                    justifyContent: 'center',
-                                                                    alignItems: 'center'
-                                                                }}>
-                                                                    {fullExercise?.images?.[0] ? (
-                                                                        <Image
-                                                                            source={{ uri: fullExercise.images[0] }}
-                                                                            style={{ width: '100%', height: '100%' }}
-                                                                            resizeMode="contain"
-                                                                        />
-                                                                    ) : (
-                                                                        <Ionicons name="barbell" size={20} color={colors.tint.blueText} />
-                                                                    )}
-                                                                </View>
-
-                                                                {/* Exercise Info */}
-                                                                <View style={{ flex: 1 }}>
-                                                                    <Text style={{
-                                                                        fontSize: 15,
-                                                                        fontWeight: '600',
-                                                                        color: colors.text.primary,
-                                                                        marginBottom: 2
-                                                                    }}>
-                                                                        {ex.name}
-                                                                    </Text>
-                                                                    <Text style={{ fontSize: 13, color: colors.text.tertiary }}>
-                                                                        {ex.sets} sets × {ex.reps} reps
-                                                                    </Text>
-                                                                </View>
+                                                    {routine.exercises.map((item, i) => (
+                                                        <TouchableOpacity
+                                                            key={i}
+                                                            style={[styles.exerciseRow, { backgroundColor: colors.background.elevated }]}
+                                                            onPress={() => setDetailExercise(item.exercise)}
+                                                            accessibilityRole="button"
+                                                            accessibilityLabel={`${item.exercise.name}, tap for how to do it`}
+                                                        >
+                                                            <ExerciseThumb exercise={item.exercise} size={48} />
+                                                            <View style={{ flex: 1 }}>
+                                                                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text.primary, marginBottom: 2 }}>{item.exercise.name}</Text>
+                                                                <Text style={{ fontSize: 13, color: colors.text.tertiary }}>{targetText(item.exercise, item.sets, item.reps)}</Text>
+                                                                {!!item.replaced && <Text style={{ fontSize: 13, color: colors.tint.blueText }}>Instead of {item.replaced}</Text>}
                                                             </View>
-                                                        );
-                                                    })}
+                                                        </TouchableOpacity>
+                                                    ))}
+                                                    {cardioFor[index] && (
+                                                        <TouchableOpacity
+                                                            style={[styles.exerciseRow, { backgroundColor: colors.background.elevated }]}
+                                                            onPress={() => setDetailExercise(cardioFor[index]!.exercise)}
+                                                            accessibilityRole="button"
+                                                        >
+                                                            <ExerciseThumb exercise={cardioFor[index]!.exercise} size={48} />
+                                                            <View style={{ flex: 1 }}>
+                                                                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text.primary, marginBottom: 2 }}>{cardioFor[index]!.exercise.name}</Text>
+                                                                <Text style={{ fontSize: 13, color: colors.text.tertiary }}>{cardio} min. {cardioFor[index]!.why}</Text>
+                                                            </View>
+                                                        </TouchableOpacity>
+                                                    )}
                                                 </View>
                                             </View>
                                         ))}
@@ -503,22 +505,20 @@ export default function ExploreRoutinesScreen() {
                         </ScrollView>
 
                         {/* Bottom Action Bar */}
-                        <View style={[styles.actionBar, { backgroundColor: colors.background.card, borderTopColor: colors.border.primary }]}>
+                        <View style={[styles.actionBar, { paddingBottom: bottomSpace, backgroundColor: colors.background.card, borderTopColor: colors.border.primary }]}>
                             <View style={{ flex: 1 }}>
                                 <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Add program</Text>
-                                <Text style={[styles.actionSubtitle, { color: colors.text.tertiary }]}>{selectedBundle.routines.length} routines</Text>
+                                <Text style={[styles.actionSubtitle, { color: colors.text.tertiary }]}>{preview?.routines.length ?? 0} workouts</Text>
                             </View>
                             <TouchableOpacity
                                 style={[styles.addButton, { backgroundColor: colors.accent.primary }]}
-                                onPress={() => {
-                                    handleApplyBundle(selectedBundle);
-                                    setSelectedBundle(null);
-                                }}
+                                onPress={() => handleApplyBundle(selectedBundle)}
                             >
                                 <Text style={[styles.addButtonText, { color: colors.text.inverse }]}>Add to library</Text>
                                 <Ionicons name="add" size={20} color={colors.text.inverse} />
                             </TouchableOpacity>
                         </View>
+                        <ExerciseDetailsModal visible={!!detailExercise} exercise={detailExercise} onClose={() => setDetailExercise(null)} />
                     </View>
                 )}
             </Modal>
@@ -532,6 +532,25 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingTop: spacing.md,
+    },
+    equipment: {
+        paddingHorizontal: spacing.xl,
+        marginBottom: 14,
+        gap: 14,
+        alignItems: 'flex-start',
+    },
+    why: {
+        fontSize: 13,
+        lineHeight: 18,
+        fontWeight: '600',
+        marginBottom: 12,
+    },
+    exerciseRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 10,
+        borderRadius: 18,
     },
     searchContainer: {
         paddingHorizontal: spacing.xl,

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Modal, Platform } from 'react-native';
+import { useBottomSpace } from '../hooks/useBottomSpace';
+import { KeyboardAvoider } from './KeyboardAvoider';
 import { useTheme } from '../store/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { fonts, spacing } from '../constants/theme';
@@ -49,6 +51,7 @@ interface CalculatorResults {
 
 export function CalorieCalculator({ visible, onClose, onSave, initialValues }: CalorieCalculatorProps) {
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const scrollRef = React.useRef<ScrollView>(null);
 
     // Wizard State
@@ -606,7 +609,7 @@ export function CalorieCalculator({ visible, onClose, onSave, initialValues }: C
 
     return (
         <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+            <KeyboardAvoider style={styles.modalOverlay}>
                 <View style={[styles.modalContent, { backgroundColor: colors.background.primary }]}>
                     <View style={styles.header}>
                         <Text style={[styles.title, { color: colors.text.primary }]}>Calorie calculator</Text>
@@ -627,7 +630,7 @@ export function CalorieCalculator({ visible, onClose, onSave, initialValues }: C
                         <View style={{ height: 20 }} />
                     </ScrollView>
 
-                    <View style={[styles.footer, { borderTopColor: colors.border.primary, backgroundColor: colors.background.secondary }]}>
+                    <View style={[styles.footer, { paddingBottom: bottomSpace, borderTopColor: colors.border.primary, backgroundColor: colors.background.secondary }]}>
                         {step > 1 && step < 6 && (
                             <TouchableOpacity style={[styles.navButton, { backgroundColor: colors.background.elevated, width: 54, paddingHorizontal: 0 }]} onPress={() => setStep(step - 1)} accessibilityLabel="Previous step">
                                 <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
@@ -656,7 +659,7 @@ export function CalorieCalculator({ visible, onClose, onSave, initialValues }: C
                         )}
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardAvoider>
         </Modal>
     );
 }

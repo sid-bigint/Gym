@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-    View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView,
+    View, Text, TextInput, ScrollView, StyleSheet,
     Platform, TouchableOpacity, Dimensions, Animated, Keyboard
 } from 'react-native';
+import { KeyboardAvoider } from '../src/components/KeyboardAvoider';
+import { useBottomSpace } from '../src/hooks/useBottomSpace';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
@@ -113,6 +115,7 @@ const ScrollPicker = ({ value, onChange, min, max, unit, step = 1 }: { value: st
 };
 
 export default function OnboardingScreen() {
+    const bottomSpace = useBottomSpace(24);
     const { colors } = useTheme();
     const s = useMemo(() => createStyles(colors), [colors]);
     const updateProfile = useUserStore((s) => s.updateProfile);
@@ -585,7 +588,7 @@ export default function OnboardingScreen() {
 
     return (
         <View style={s.container}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+            <KeyboardAvoider style={{ flex: 1 }}>
                 <View style={s.safeArea}>
                     {renderProgressBar()}
 
@@ -610,7 +613,7 @@ export default function OnboardingScreen() {
 
                     {/* Footer Nav */}
                     {!isKeyboardVisible && (
-                        <View style={s.footer}>
+                        <View style={[s.footer, { paddingBottom: bottomSpace }]}>
                             {step > 1 && (
                                 <TouchableOpacity style={s.btnBack} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back">
                                     <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
@@ -627,7 +630,7 @@ export default function OnboardingScreen() {
                         </View>
                     )}
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardAvoider>
         </View>
     );
 }

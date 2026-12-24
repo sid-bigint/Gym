@@ -24,7 +24,16 @@ export interface RoutineExerciseInput {
     exerciseId: number;
     sets: number;
     reps: number;
+    repsMax?: number | null;
+    restSeconds?: number | null;
+    /** 'pump' or 'superset:1', see engine/technique */
+    technique?: string | null;
 }
+
+const toInt = (value: unknown) => {
+    const n = parseInt(String(value), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 export class RoutineRepository {
     static async getExercises(): Promise<Exercise[]> {
@@ -132,6 +141,9 @@ export class RoutineRepository {
                     exerciseId: re.exercise_id,
                     sets: re.sets || 3,
                     reps: re.reps || 10,
+                    repsMax: re.reps_max || null,
+                    restSeconds: re.rest_seconds || null,
+                    technique: re.technique || null,
                     exercise: {
                         id: re.exercise_id,
                         name: re.name,
@@ -187,8 +199,8 @@ export class RoutineRepository {
                 const reps = parseInt(String(item.reps), 10) || 10;
                 if (isNaN(exerciseId)) continue;
                 await db.runAsync(
-                    'INSERT INTO routine_exercises (routine_id, exercise_id, order_index, sets, reps) VALUES (?, ?, ?, ?, ?)',
-                    [routineId, exerciseId, i, sets, reps]
+                    'INSERT INTO routine_exercises (routine_id, exercise_id, order_index, sets, reps, reps_max, rest_seconds, technique) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [routineId, exerciseId, i, sets, reps, toInt(item.repsMax), toInt(item.restSeconds), item.technique ?? null]
                 );
             }
         });
@@ -211,8 +223,8 @@ export class RoutineRepository {
                 const reps = parseInt(String(item.reps), 10) || 10;
                 if (isNaN(exerciseId)) continue;
                 await db.runAsync(
-                    'INSERT INTO routine_exercises (routine_id, exercise_id, order_index, sets, reps) VALUES (?, ?, ?, ?, ?)',
-                    [id, exerciseId, i, sets, reps]
+                    'INSERT INTO routine_exercises (routine_id, exercise_id, order_index, sets, reps, reps_max, rest_seconds, technique) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [id, exerciseId, i, sets, reps, toInt(item.repsMax), toInt(item.restSeconds), item.technique ?? null]
                 );
             }
         });

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, Image } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, Image } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useTheme } from '../../src/store/useTheme';
@@ -13,14 +13,41 @@ import { RestTimerOverlay } from '../../src/components/RestTimerOverlay';
 import { spacing, fonts } from '../../src/constants/theme';
 import { KeyboardAwareScreen } from '../../src/components/KeyboardAwareScreen';
 import { KeyboardAwareModal } from '../../src/components/KeyboardAwareModal';
+import { restText, SuggestionList, TechniqueTag } from '../../src/components/workout/parts';
+import { EffortBar } from '../../src/components/workout/EffortBar';
+import { LiveBodyCard } from '../../src/components/body/cards';
+import { SwapSheet } from '../../src/components/workout/SwapSheet';
+import { effortLabel } from '../../src/engine/effort';
+import { profileOf } from '../../src/engine/profile';
+import type { LoadStatus } from '../../src/engine/progression';
+import { defaultRest, suggestNext } from '../../src/engine/session';
+import { useTrainingHistory } from '../../src/services/trainingHistory';
+import { maxLevelFor, useEquipmentSet, useTrainingPrefs } from '../../src/store/useTrainingPrefs';
+import { readTechnique } from '../../src/engine/technique';
+import { useSuggestable } from '../../src/hooks/useSuggestable';
+import type { Exercise } from '../../src/types';
+
+const ADVICE_ICON: Record<LoadStatus, React.ComponentProps<typeof Ionicons>['name']> = {
+    first: 'flag-outline', up: 'trending-up', hold: 'repeat', lighter: 'trending-down', back: 'time-outline',
+};
 
 export default function ActiveWorkoutScreen() {
-    const { activeWorkout, updateActiveSet, toggleActiveSet, finishActiveWorkout, cancelActiveWorkout, addActiveSet, removeActiveSet, exercises } = useWorkoutStore();
+    const { activeWorkout, updateActiveSet, toggleActiveSet, rateActiveSet, finishActiveWorkout, cancelActiveWorkout, addActiveSet, addActiveExercise, swapActiveExercise, removeActiveExercise, removeActiveSet, exercises } = useWorkoutStore();
+    const level = useTrainingPrefs(s => s.level);
+    const askEffort = useTrainingPrefs(s => s.askEffort);
+    /** The set the app is asking about; the note appears once it is answered. */
+    const [rating, setRating] = useState<{ exerciseId: number; setNumber: number; note?: string; extraRest: number } | null>(null);
+    const have = useEquipmentSet();
+    const suggestable = useSuggestable();
+    const history = useTrainingHistory(exercises);
+    const [swapId, setSwapId] = useState<number | null>(null);
+    const [showIdeas, setShowIdeas] = useState(false);
     const { colors } = useTheme();
     const { safeTop } = useScreenPadding();
     const insets = useSafeAreaInsets();
     const [elapsedTime, setElapsedTime] = useState('0:00');
     const [showFinishModal, setShowFinishModal] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
     const [notes, setNotes] = useState('');
     const [detailExercise, setDetailExercise] = useState<any>(null);
@@ -52,6 +79,27 @@ export default function ActiveWorkoutScreen() {
         return () => clearInterval(interval);
     }, [activeWorkout]);
 
+    // The answer stays readable for a while and then makes room again.
+    const answered = !!rating?.note;
+    useEffect(() => {
+        if (!answered) return;
+        const timer = setTimeout(() => setRating(null), 9000);
+        return () => clearTimeout(timer);
+    }, [answered]);
+
+    // What to add, based on what is in the workout now.
+    const activeSets = activeWorkout?.activeSets;
+    const ideas = useMemo(() => {
+        if (!activeSets || !showIdeas) return [];
+        const sets = new Map<number, number>();
+        activeSets.forEach(s => sets.set(s.exerciseId, (sets.get(s.exerciseId) ?? 0) + 1));
+        const picked = [...sets].flatMap(([id, count]) => {
+            const exercise = exercises.find(e => e.id === id);
+            return exercise ? [{ exercise, sets: count }] : [];
+        });
+        return suggestNext({ picked, library: suggestable, have, history, limit: 4, maxLevel: maxLevelFor(level) });
+    }, [activeSets, showIdeas, exercises, suggestable, have, history, level]);
+
     // Ensure exercises are loaded to enable details lookup
     useEffect(() => {
         if (exercises.length === 0) {
@@ -68,11 +116,18 @@ export default function ActiveWorkoutScreen() {
     }
 
     const onFinishPress = () => {
+        if (!activeWorkout.activeSets.some(s => s.completed)) {
+            useAlertStore.getState().showAlert('No finished sets yet', 'Tick the sets you have done first. To leave without saving, use the X at the top left.');
+            return;
+        }
         setShowFinishModal(true);
     };
 
     const confirmFinish = async () => {
+        // Saving takes a moment on slower phones; a second tap must not save the workout twice.
+        if (finishing.current) return;
         finishing.current = true;
+        setSaving(true);
         try {
             const workoutId = await finishActiveWorkout(notes);
             setShowFinishModal(false);
@@ -83,6 +138,7 @@ export default function ActiveWorkoutScreen() {
             }
         } catch (e) {
             finishing.current = false;
+            setSaving(false);
             console.error(e);
             useAlertStore.getState().showAlert("Error", "Failed to save workout");
         }
@@ -121,10 +177,27 @@ export default function ActiveWorkoutScreen() {
         }
     };
 
-    // The next set to do gets the accent outline.
-    const currentSetIndex = activeWorkout.activeSets.findIndex(s => !s.completed);
-
     const uniqueExerciseIds = Array.from(new Set(activeWorkout.activeSets.map(s => s.exerciseId)));
+
+    /** The sets of the exercise that is done back to back with this one, if any. */
+    const partnerSets = (exerciseId: number) => {
+        const technique = activeWorkout.activeSets.find(s => s.exerciseId === exerciseId)?.technique;
+        if (!readTechnique(technique).superset) return [];
+        return activeWorkout.activeSets.filter(s => s.technique === technique && s.exerciseId !== exerciseId);
+    };
+
+    const ratedIndex = rating ? activeWorkout.activeSets.findIndex(s => s.exerciseId === rating.exerciseId && s.setNumber === rating.setNumber && s.completed) : -1;
+    const ratedSet = activeWorkout.activeSets[ratedIndex];
+    const ratedExercise = exercises.find(e => e.id === ratedSet?.exerciseId);
+
+    // The next set to do gets the accent outline. In a superset the two exercises take turns.
+    const currentSetIndex = (() => {
+        const next = activeWorkout.activeSets.findIndex(s => !s.completed);
+        if (next < 0) return next;
+        const set = activeWorkout.activeSets[next];
+        const other = partnerSets(set.exerciseId).find(s => !s.completed);
+        return other && other.setNumber < set.setNumber ? activeWorkout.activeSets.indexOf(other) : next;
+    })();
 
     return (
         <View style={[styles.container, { paddingTop: safeTop, backgroundColor: colors.background.primary }]}>
@@ -156,21 +229,51 @@ export default function ActiveWorkoutScreen() {
 
             {/* The rest timer is the footer, so the list shrinks above it instead of being covered. */}
             <KeyboardAwareScreen
-                contentContainerStyle={[styles.content, { paddingBottom: showRestTimer ? 0 : insets.bottom }]}
+                contentContainerStyle={[styles.content, { paddingBottom: showRestTimer || rating ? 0 : insets.bottom }]}
                 footer={
-                    <RestTimerOverlay
-                        key={restKey}
-                        visible={showRestTimer}
-                        duration={restDuration}
-                        onClose={() => setShowRestTimer(false)}
-                        onAddSeconds={(s) => setRestDuration(prev => prev + s)}
-                    />
+                    <>
+                        {rating && ratedSet && (
+                            <EffortBar
+                                setNumber={rating.setNumber}
+                                timed={!!ratedExercise && profileOf(ratedExercise).timed}
+                                value={ratedSet.effort}
+                                note={rating.note}
+                                paddingBottom={showRestTimer ? 0 : Math.max(insets.bottom, 10) + 8}
+                                onClose={() => setRating(null)}
+                                onChange={() => setRating({ ...rating, note: undefined })}
+                                onRate={effort => {
+                                    const next = rateActiveSet(ratedIndex, effort);
+                                    if (!next) return setRating(null);
+                                    // After an all-out set the running rest gets longer, but only once.
+                                    if (next.extraRest > rating.extraRest && showRestTimer) setRestDuration(d => d + next.extraRest - rating.extraRest);
+                                    const last = !activeWorkout.activeSets.some(s => s.exerciseId === ratedSet.exerciseId && !s.completed);
+                                    setRating({ ...rating, note: last ? 'Saved. Your next workout will use it' : next.note, extraRest: Math.max(next.extraRest, rating.extraRest) });
+                                }}
+                            />
+                        )}
+                        <RestTimerOverlay
+                            key={restKey}
+                            visible={showRestTimer}
+                            duration={restDuration}
+                            onClose={() => setShowRestTimer(false)}
+                            onAddSeconds={(s) => setRestDuration(prev => prev + s)}
+                        />
+                    </>
                 }
             >
+                {activeWorkout.activeSets.length > 0 && <LiveBodyCard sets={activeWorkout.activeSets} />}
                 {uniqueExerciseIds.map((exId) => {
                     const sets = activeWorkout.activeSets.filter(s => s.exerciseId === exId);
                     const exerciseName = sets[0]?.exerciseName || 'Unknown Exercise';
                     const completedCount = sets.filter(s => s.completed).length;
+                    const advice = activeWorkout.advice?.[exId];
+                    const full = exercises.find(e => e.id === exId);
+                    const range = sets.find(s => s.repsMin);
+                    const goal = range ? ` · ${range.repsMax && range.repsMax > range.repsMin! ? `${range.repsMin}-${range.repsMax}` : range.repsMin} ${{ reps: 'reps', sec: 'sec', min: 'min' }[full ? profileOf(full).unit : 'reps']}` : '';
+                    const isCardio = !!full && profileOf(full).unit === 'min';
+                    const extra = readTechnique(sets[0]?.technique);
+                    const partner = partnerSets(exId);
+                    const rest = range?.restSeconds ?? (full ? defaultRest(profileOf(full)) : 60);
 
                     return (
                         <View key={exId} style={[styles.exerciseCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
@@ -193,20 +296,41 @@ export default function ActiveWorkoutScreen() {
                                     </View>
                                 )}
                                 <View style={styles.exerciseHeaderContent}>
+                                    {extra.technique === 'pump' && <TechniqueTag kind="pump" />}
+                                    {partner.length > 0 && <TechniqueTag kind="superset" />}
                                     <Text style={[styles.exerciseTitle, { color: colors.text.primary }]} numberOfLines={2}>{exerciseName}</Text>
                                     <Text style={[styles.exerciseSubtitle, { color: colors.text.tertiary }]}>
-                                        {completedCount} of {sets.length} {sets.length === 1 ? 'set' : 'sets'} done
+                                        {completedCount} of {sets.length} {isCardio ? (sets.length === 1 ? 'round' : 'rounds') : sets.length === 1 ? 'set' : 'sets'} done{goal}
                                     </Text>
                                 </View>
-                                <View style={[styles.infoHint, styles.centered, { backgroundColor: colors.background.elevated }]}>
-                                    <Ionicons name="information" size={18} color={colors.text.tertiary} />
-                                </View>
+                                <TouchableOpacity
+                                    style={[styles.swapButton, styles.centered, { backgroundColor: colors.background.elevated }]}
+                                    onPress={() => setSwapId(exId)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Swap or remove ${exerciseName}`}
+                                >
+                                    <Ionicons name="swap-horizontal" size={20} color={colors.text.primary} />
+                                </TouchableOpacity>
                             </TouchableOpacity>
+
+                            {partner.length > 0 && (
+                                <Text style={[styles.pairText, { color: colors.tint.blueText }]}>
+                                    Take turns with {partner[0].exerciseName}. Rest only after both.
+                                </Text>
+                            )}
+                            {advice && (
+                                <View style={[styles.advice, { backgroundColor: advice.status === 'up' ? colors.tint.accentBg : colors.background.elevated }]}>
+                                    <Ionicons name={ADVICE_ICON[advice.status]} size={16} color={colors.tint.accentText} />
+                                    <Text style={[styles.adviceText, { color: colors.text.secondary }]}>
+                                        {advice.note}.{advice.stuck ? ' No progress for a while: another version could help, tap the arrows.' : ''}
+                                    </Text>
+                                </View>
+                            )}
 
                             <View style={styles.tableHeader}>
                                 <Text style={[styles.col, styles.typeCol, { color: colors.text.tertiary }]}>SET</Text>
-                                <Text style={[styles.col, styles.inputCol, { color: colors.text.tertiary }]}>KG</Text>
-                                <Text style={[styles.col, styles.inputCol, { color: colors.text.tertiary }]}>REPS</Text>
+                                {!isCardio && <Text style={[styles.col, styles.inputCol, { color: colors.text.tertiary }]}>KG</Text>}
+                                <Text style={[styles.col, styles.inputCol, { color: colors.text.tertiary }]}>{isCardio ? 'MINUTES' : full && profileOf(full).timed ? 'SEC' : 'REPS'}</Text>
                                 <View style={styles.checkCol} />
                             </View>
 
@@ -246,11 +370,11 @@ export default function ActiveWorkoutScreen() {
                                         >
                                             <Text style={[styles.setNumberText, { color: set.completed ? colors.tint.accentText : colors.text.primary }]}>{set.setNumber}</Text>
                                             <View style={[styles.setTypeBadge, { backgroundColor: typeColors.bg, borderColor: isSpecial ? typeColors.text : 'transparent' }]}>
-                                                <Text style={[styles.setTypeText, { color: typeColors.text }]} numberOfLines={1}>{set.type || 'Normal'}</Text>
+                                                <Text style={[styles.setTypeText, { color: typeColors.text }]} numberOfLines={1}>{set.effort && !isSpecial ? effortLabel(set.effort) : set.type || 'Normal'}</Text>
                                             </View>
                                         </TouchableOpacity>
 
-                                        <TextInput
+                                        {!isCardio && <TextInput
                                             style={[styles.input, styles.inputCol, inputColors]}
                                             keyboardType="numeric"
                                             placeholder="0"
@@ -258,7 +382,7 @@ export default function ActiveWorkoutScreen() {
                                             value={set.weight}
                                             onChangeText={(v) => updateActiveSet(globalIndex, 'weight', v)}
                                             accessibilityLabel={`Set ${set.setNumber} weight in kg`}
-                                        />
+                                        />}
                                         <TextInput
                                             style={[styles.input, styles.inputCol, inputColors]}
                                             keyboardType="numeric"
@@ -276,12 +400,16 @@ export default function ActiveWorkoutScreen() {
                                             ]}
                                             onPress={() => {
                                                 // Trigger Rest Timer if marking as complete
-                                                if (!set.completed) {
-                                                    setRestDuration(60);
+                                                // First half of a superset: go straight to the other exercise.
+                                                const goOn = partner.some(p => p.setNumber === set.setNumber && !p.completed);
+                                                if (!set.completed && rest > 0 && !goOn) {
+                                                    setRestDuration(rest);
                                                     setRestKey(k => k + 1);
                                                     setShowRestTimer(true);
                                                 }
                                                 toggleActiveSet(globalIndex);
+                                                const ask = askEffort && !set.completed && !isCardio && set.type !== 'Warmup' && Number(set.reps) > 0;
+                                                setRating(ask ? { exerciseId: exId, setNumber: set.setNumber, extraRest: 0 } : null);
                                             }}
                                             accessibilityRole="checkbox"
                                             accessibilityState={{ checked: set.completed }}
@@ -304,7 +432,8 @@ export default function ActiveWorkoutScreen() {
                                 accessibilityLabel={`Add set to ${exerciseName}`}
                             >
                                 <Ionicons name="add" size={18} color={colors.tint.accentText} />
-                                <Text style={[styles.addSetText, { color: colors.tint.accentText }]}>Add set</Text>
+                                <Text style={[styles.addSetText, { color: colors.tint.accentText }]}>{isCardio ? 'Add round' : 'Add set'}</Text>
+                                {rest > 0 && <Text style={[styles.restHint, { color: colors.text.tertiary }]}>rest {restText(rest)}</Text>}
                             </TouchableOpacity>
                         </View>
                     );
@@ -318,7 +447,51 @@ export default function ActiveWorkoutScreen() {
                     <Ionicons name="add" size={20} color={colors.tint.accentText} />
                     <Text style={[styles.addNewExerciseText, { color: colors.tint.accentText }]}>Add exercise</Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.ideasButton}
+                    onPress={() => setShowIdeas(v => !v)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showIdeas }}
+                >
+                    <Ionicons name="bulb-outline" size={18} color={colors.text.secondary} />
+                    <Text style={[styles.ideasText, { color: colors.text.secondary }]}>What should I do next?</Text>
+                    <Ionicons name={showIdeas ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
+                </TouchableOpacity>
+                {showIdeas && (
+                    <View style={styles.ideas}>
+                        {ideas.length > 0
+                            ? <SuggestionList suggestions={ideas} onAdd={addActiveExercise} onDetails={setDetailExercise} />
+                            : <Text style={[styles.adviceText, { color: colors.text.tertiary, textAlign: 'center' }]}>This workout is complete. Nothing important is missing.</Text>}
+                    </View>
+                )}
             </KeyboardAwareScreen>
+
+            <SwapSheet
+                exercise={swapId === null ? null : exercises.find(e => e.id === swapId) ?? null}
+                excludeIds={uniqueExerciseIds}
+                hint={swapId !== null && activeWorkout.activeSets.some(s => s.exerciseId === swapId && s.completed) ? 'Sets you already finished are kept. Only the open sets change.' : undefined}
+                onClose={() => setSwapId(null)}
+                onSwap={async (exercise: Exercise) => {
+                    const from = swapId!;
+                    setSwapId(null);
+                    if (!activeWorkout.activeSets.some(s => s.exerciseId === from && !s.completed)) {
+                        useAlertStore.getState().showAlert('Already done', 'Every set of this exercise is finished. Use Add exercise instead.');
+                        return;
+                    }
+                    await swapActiveExercise(from, exercise);
+                }}
+                onRemove={() => {
+                    const from = swapId!;
+                    const done = activeWorkout.activeSets.some(s => s.exerciseId === from && s.completed);
+                    setSwapId(null);
+                    if (!done) return removeActiveExercise(from);
+                    useAlertStore.getState().showAlert('Remove exercise?', 'You have finished sets here. They will not be saved.', [
+                        { text: 'Keep', style: 'cancel' },
+                        { text: 'Remove', style: 'destructive', onPress: () => removeActiveExercise(from) },
+                    ]);
+                }}
+            />
 
             <ExerciseDetailsModal
                 visible={!!detailExercise}
@@ -336,11 +509,10 @@ export default function ActiveWorkoutScreen() {
                 <View style={{ flex: 1, backgroundColor: colors.background.primary }}>
                     <ExerciseSelector
                         onClose={() => setShowAddExerciseModal(false)}
-                        onSelect={(selected) => {
-                            selected.forEach(ex => {
-                                addActiveSet(ex.id, ex.name);
-                            });
+                        alreadyIn={uniqueExerciseIds}
+                        onSelect={async (selected) => {
                             setShowAddExerciseModal(false);
+                            for (const ex of selected) await addActiveExercise(ex);
                         }}
                         multiSelect={true}
                         buttonLabel="Add to workout"
@@ -390,8 +562,11 @@ export default function ActiveWorkoutScreen() {
                             <TouchableOpacity
                                 style={[styles.confirmButton, { backgroundColor: colors.accent.primary }]}
                                 onPress={confirmFinish}
+                                disabled={saving}
                             >
-                                <Text style={[styles.confirmButtonText, { color: colors.text.inverse }]}>Finish</Text>
+                                {saving
+                                    ? <ActivityIndicator color={colors.text.inverse} />
+                                    : <Text style={[styles.confirmButtonText, { color: colors.text.inverse }]}>Finish</Text>}
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -402,6 +577,14 @@ export default function ActiveWorkoutScreen() {
 }
 
 const styles = StyleSheet.create({
+    pairText: { fontSize: 13, lineHeight: 18, fontWeight: '600', marginBottom: 10 },
+    swapButton: { width: 44, height: 44, borderRadius: 22 },
+    advice: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, marginBottom: 12 },
+    adviceText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    restHint: { fontSize: 13, marginLeft: 6 },
+    ideasButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    ideasText: { fontSize: 15, fontWeight: '600' },
+    ideas: { marginTop: 4, marginBottom: 20 },
     container: {
         flex: 1,
     },

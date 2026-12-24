@@ -1,3 +1,5 @@
+import { KeyboardAvoider } from '../KeyboardAvoider';
+import { useBottomSpace } from '../../hooks/useBottomSpace';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +18,7 @@ interface QuickQuantityModalProps {
 
 export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible, food, onClose, onAdd }) => {
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const [quantity, setQuantity] = useState('100');
     const [unit, setUnit] = useState<'grams' | 'servings'>('grams');
     const [mealType, setMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('snack');
@@ -60,9 +63,9 @@ export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible,
 
     return (
         <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-            <View style={styles.overlay}>
+            <KeyboardAvoider style={styles.overlay}>
                 <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-                <View style={[styles.content, { backgroundColor: colors.background.card, borderColor: colors.border.primary, borderWidth: 1 }]}>
+                <View style={[styles.content, { backgroundColor: colors.background.card, borderColor: colors.border.primary, borderWidth: 1, paddingBottom: bottomSpace }]}>
                     <View style={[styles.indicator, { backgroundColor: colors.border.primary }]} />
                     <View style={styles.header}>
                         <View style={{ flex: 1 }}>
@@ -185,7 +188,7 @@ export const QuickQuantityModal: React.FC<QuickQuantityModalProps> = ({ visible,
                         </TouchableOpacity>
                     </ScrollView>
                 </View>
-            </View>
+            </KeyboardAvoider>
         </Modal>
     );
 };

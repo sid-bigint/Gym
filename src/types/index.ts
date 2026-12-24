@@ -1,3 +1,6 @@
+import type { Effort } from '../engine/effort';
+import type { LoadAdvice } from '../engine/progression';
+
 export interface UserProfile {
     id?: number;
     name: string;
@@ -66,7 +69,10 @@ export interface RoutineExercise {
     exerciseId: number;
     exercise: Exercise;
     sets: number; // Target sets
-    reps: number; // Target reps
+    reps: number; // Target reps (the low end when there is a range)
+    repsMax?: number | null; // High end of the rep range
+    restSeconds?: number | null; // Rest between sets, empty = the app decides
+    technique?: string | null; // 'pump' or 'superset:1'
 }
 
 export interface WorkoutLog {
@@ -111,6 +117,14 @@ export interface ActiveSet {
     exerciseName?: string;
     exerciseImage?: string | null;
     type: string; // 'Normal', 'Warmup', 'Drop', 'Super', 'Failure'
+    repsMin?: number;
+    repsMax?: number;
+    restSeconds?: number;
+    technique?: string | null;
+    /** How hard the user said it was. */
+    effort?: Effort;
+    /** The app filled in this weight, so it may also change it again. */
+    auto?: boolean;
 }
 
 export interface ActiveWorkoutSession {
@@ -119,4 +133,6 @@ export interface ActiveWorkoutSession {
     routineName: string;
     activeSets: ActiveSet[];
     isRunning: boolean;
+    /** What to aim for today, by exercise id. */
+    advice?: Record<number, LoadAdvice>;
 }

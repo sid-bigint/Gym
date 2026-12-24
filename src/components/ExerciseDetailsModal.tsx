@@ -1,9 +1,16 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, Modal, ScrollView, TouchableOpacity, StyleSheet, Dimensions, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../store/useTheme';
 import { fonts, spacing, borderRadius, modalTopPadding } from '../constants/theme';
+import { findSwaps } from '../engine/similar';
+import { maxLevelFor, useEquipmentSet, useTrainingPrefs } from '../store/useTrainingPrefs';
+import { useSuggestable } from '../hooks/useSuggestable';
+import { useStrengthTrend } from '../services/strengthData';
+import { ExerciseBodyCard } from './body/cards';
+import { StrengthChart } from './workout/StrengthChart';
+import type { Exercise } from '../types';
 import { EXERCISE_MEDIA_ATTRIBUTION, isGifUrl } from '../data/exerciseMedia';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -88,9 +95,41 @@ const Carousel = ({ images, colors }: any) => {
     );
 };
 
-export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
-    const { colors } = useTheme();
+const flip = (list: number[], id: number) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
 
+function Choice({ icon, label, on, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; on: boolean; onPress: () => void }) {
+    const { colors } = useTheme();
+    const color = on ? colors.text.inverse : colors.text.secondary;
+    return (
+        <TouchableOpacity
+            style={[styles.choice, { backgroundColor: on ? colors.accent.primary : colors.background.card, borderColor: on ? colors.accent.primary : colors.border.primary }]}
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+        >
+            <Ionicons name={icon} size={18} color={color} />
+            <Text style={[styles.choiceText, { color }]}>{label}</Text>
+        </TouchableOpacity>
+    );
+}
+
+export const ExerciseDetailsModal = ({ visible, exercise: opened, onClose }: { visible: boolean; exercise: any; onClose: () => void }) => {
+    const { colors } = useTheme();
+    const library = useSuggestable();
+    const { favourites, never, update } = useTrainingPrefs();
+    const level = useTrainingPrefs(s => s.level);
+    const have = useEquipmentSet();
+    const scroll = useRef<ScrollView>(null);
+    // Tapping a similar exercise shows it here; opening another one from outside starts over.
+    const [other, setOther] = useState<Exercise | null>(null);
+    useEffect(() => { setOther(null); }, [opened?.id, visible]);
+    const exercise = other ?? opened;
+
+    const trend = useStrengthTrend(exercise, visible);
+    const similar = useMemo(
+        () => (visible && exercise ? findSwaps<Exercise>(exercise, library, { have, limit: 5, maxLevel: maxLevelFor(level) }) : []),
+        [visible, exercise, library, have, level]
+    );
     if (!exercise) return null;
 
     // Library exercises have [thumbnail, gif]: show the animated GIF here and keep the
@@ -113,8 +152,8 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
                     </TouchableOpacity>
                 </View>
 
-                <ScrollView contentContainerStyle={styles.modalScroll}>
-                    <Carousel images={displayImages} colors={colors} />
+                <ScrollView ref={scroll} contentContainerStyle={styles.modalScroll}>
+                    <Carousel key={exercise.id} images={displayImages} colors={colors} />
                     {gifs.length > 0 && (
                         <Text style={[styles.attribution, { color: colors.text.tertiary }]}>
                             {EXERCISE_MEDIA_ATTRIBUTION}
@@ -136,6 +175,28 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
                         )}
                     </View>
 
+                    {!!exercise.id && (
+                        <View style={styles.choices}>
+                            <Choice
+                                icon={favourites.includes(exercise.id) ? 'heart' : 'heart-outline'} label="Favourite" on={favourites.includes(exercise.id)}
+                                onPress={() => update({ favourites: flip(favourites, exercise.id), never: never.filter(id => id !== exercise.id) })}
+                            />
+                            <Choice
+                                icon={never.includes(exercise.id) ? 'eye-off' : 'eye-off-outline'} label="Don't suggest" on={never.includes(exercise.id)}
+                                onPress={() => update({ never: flip(never, exercise.id), favourites: favourites.filter(id => id !== exercise.id) })}
+                            />
+                        </View>
+                    )}
+
+                    <View style={styles.body}><ExerciseBodyCard exercise={exercise} /></View>
+
+                    {trend && trend.points.length > 1 && (
+                        <View style={[styles.progress, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
+                            <Text style={[styles.sectionHeader, { color: colors.text.primary, marginBottom: 0 }]}>Your progress</Text>
+                            <StrengthChart points={trend.points} measure={trend.measure} />
+                        </View>
+                    )}
+
                     <View style={[styles.stepsCard, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}>
                         <Text style={[styles.sectionHeader, { color: colors.text.primary }]}>How to do it</Text>
                         {exercise.instructions && exercise.instructions.length > 0 ? (
@@ -151,6 +212,30 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
                             <Text style={[styles.noInstructions, { color: colors.text.tertiary }]}>No instructions provided.</Text>
                         )}
                     </View>
+
+                    {similar.length > 0 && (
+                        <View style={styles.similar}>
+                            <Text style={[styles.sectionHeader, { color: colors.text.primary, marginBottom: 0 }]}>Similar exercises</Text>
+                            {similar.map(({ exercise: item, reason }) => (
+                                <TouchableOpacity
+                                    key={item.id}
+                                    style={[styles.similarRow, { backgroundColor: colors.background.card, borderColor: colors.border.primary }]}
+                                    onPress={() => { setOther(item); scroll.current?.scrollTo({ y: 0, animated: false }); }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Show ${item.name}`}
+                                >
+                                    {item.images?.[0]
+                                        ? <Image source={{ uri: item.images[0] }} style={styles.similarImage} contentFit="contain" />
+                                        : <View style={[styles.similarImage, styles.similarEmpty, { backgroundColor: colors.tint.blueBg }]}><Ionicons name="barbell-outline" size={22} color={colors.tint.blueText} /></View>}
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.similarName, { color: colors.text.primary }]} numberOfLines={2}>{item.name}</Text>
+                                        <Text style={[styles.similarReason, { color: colors.text.tertiary }]}>{reason}</Text>
+                                    </View>
+                                    <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    )}
                 </ScrollView>
             </View>
         </Modal>
@@ -158,6 +243,17 @@ export const ExerciseDetailsModal = ({ visible, exercise, onClose }: any) => {
 };
 
 const styles = StyleSheet.create({
+    progress: { borderWidth: 1, borderRadius: 26, padding: 16, gap: 10, marginBottom: 16 },
+    choices: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+    choice: { flex: 1, minHeight: 46, borderRadius: 23, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+    choiceText: { fontSize: 14, fontWeight: '600' },
+    body: { marginBottom: 16 },
+    similar: { gap: 10, marginTop: 24 },
+    similarRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, borderWidth: 1 },
+    similarImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#FFFFFF' },
+    similarEmpty: { alignItems: 'center', justifyContent: 'center' },
+    similarName: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+    similarReason: { fontSize: 13, lineHeight: 18 },
     modalContainer: {
         flex: 1,
     },

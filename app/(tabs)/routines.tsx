@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, Modal, Animated, BackHandler, Pressable } from 'react-native';
+import { useWorkoutStart } from '../../src/components/workout/WorkoutPreview';
 import { useWorkoutStore } from '../../src/store/useWorkoutStore';
 import { useAlertStore } from '../../src/store/useAlertStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,6 +37,7 @@ const CREATE_ACTIONS: CreateAction[] = [
 ];
 
 export default function RoutinesScreen() {
+    const { start, preview } = useWorkoutStart();
     const { routines, routineAnalytics, loadRoutines, isLoading, startWorkout, activeWorkout, deleteRoutine, togglePinRoutine } = useWorkoutStore();
     const { colors } = useTheme();
     const { contentTop } = useScreenPadding();
@@ -220,7 +222,8 @@ export default function RoutinesScreen() {
             uncategorized.forEach(r => result.push({ type: 'routine', data: r }));
         }
 
-        const programKeys = Object.keys(groups);
+        // Newest first, so a plan you just saved is easy to find.
+        const programKeys = Object.keys(groups).sort((a, b) => Math.max(...groups[b].map(r => r.id)) - Math.max(...groups[a].map(r => r.id)));
         if (programKeys.length > 0) {
             result.push({ type: 'section_header', title: 'Programs', icon: 'albums' });
         }
@@ -314,6 +317,13 @@ export default function RoutinesScreen() {
             return;
         }
 
+        const routine = routines.find(r => r.id === routineId);
+        if (routine) {
+            setSelectedProgram(null);
+            start(routine);
+            return;
+        }
+
         try {
             await startWorkout(routineId);
             setSelectedProgram(null);
@@ -321,7 +331,7 @@ export default function RoutinesScreen() {
         } catch (e) {
             useAlertStore.getState().showAlert("Error", "Failed to start workout");
         }
-    }, [activeWorkout, startWorkout]);
+    }, [activeWorkout, startWorkout, routines, start]);
 
     const handleConfirmDeleteProgram = useCallback(async () => {
         if (!deleteProgramId) return;
@@ -431,6 +441,7 @@ export default function RoutinesScreen() {
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+            {preview}
             {/* Header */}
             <TourHighlightWrapper isActive={isTourVisible && tourStep === 1} borderRadius={24}>
                 <View style={[styles.header, { paddingTop: contentTop }]}>

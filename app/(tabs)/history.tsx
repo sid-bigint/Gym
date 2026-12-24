@@ -15,13 +15,8 @@ import { buildWorkoutChartData, buildNutritionCharts, buildBodyCharts, buildWork
 import { LineChart } from 'react-native-chart-kit';
 import LevelInfoModal from '../../src/components/dashboard/LevelInfoModal';
 import { useAlertStore } from '../../src/store/useAlertStore';
-import { WeeklyMuscleHeatmap, MuscleProgressChart } from '../../src/components/MuscleVisualizerCard';
-import useMuscleStore, { MuscleGroup } from '../../src/store/useMuscleStore';
-import MuscleRepository from '../../src/repositories/MuscleRepository';
-import { MuscleRecoveryTracker, RecoveryData } from '../../src/components/MuscleRecoveryTracker';
-import { MuscleVisualizer } from '../../src/components/MuscleVisualizer';
-import { getMuscleGroupsForExercise } from '../../src/services/muscleCalculationService';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { BodyMapPanel } from '../../src/components/body/BodyMapPanel';
+import { reloadMuscleMap } from '../../src/store/useMuscleMap';
 import { ContextualTipBanner } from '../../src/components/ContextualTipBanner';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -29,18 +24,13 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 const CHART_WIDTH = SCREEN_WIDTH - 74;
 
 export default function ProgressScreen() {
-    const { getWorkoutHistory, deleteWorkoutLog, activeWorkout, exercises } = useWorkoutStore();
+    const { getWorkoutHistory, deleteWorkoutLog } = useWorkoutStore();
     const { user } = useUserStore();
     const { getNutritionHistory } = useNutritionStore();
     const { measurements, loadMeasurements } = useProgressStore();
     const { colors } = useTheme();
     const { contentTop } = useScreenPadding();
     const styles = useMemo(() => createStyles(colors, contentTop), [colors, contentTop]);
-
-    const muscleStore = useMuscleStore();
-    const [muscleLoading, setMuscleLoading] = useState(false);
-    const [activeMuscleTab, setActiveMuscleTab] = useState<'visualizer' | 'recovery' | 'analytics'>('visualizer');
-    const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | null>(null);
 
     const [workouts, setWorkouts] = useState<any[]>([]);
     const [workoutOffset, setWorkoutOffset] = useState(0);
@@ -52,149 +42,6 @@ export default function ProgressScreen() {
     const [viewMode, setViewMode] = useState<'heatmap' | 'history' | 'insights'>('heatmap');
     const [subViewMode, setSubViewMode] = useState<'workout' | 'nutrition' | 'body'>('workout');
     const [showLevelInfo, setShowLevelInfo] = useState(false);
-
-    const mergedMuscleData = useMemo(() => {
-        const merged = new Map(muscleStore.muscleData);
-
-        muscleStore.weeklyData.forEach((volumes, muscle) => {
-            const weeklyVolume = volumes.reduce((a, b) => a + b, 0);
-            if (weeklyVolume > 0 && !merged.has(muscle as MuscleGroup)) {
-                const intensity = Math.min(10, weeklyVolume / 100);
-                merged.set(muscle as MuscleGroup, {
-                    group: muscle as MuscleGroup, volume: 0, setCount: 0, repCount: 0,
-                    intensity,
-                    soreness: 0, recoveryStatus: 'FRESH',
-                    lastTrainedDate: new Date().toISOString(), restDaysSince: 0,
-                    color: useMuscleStore.getState().getMuscleColor(muscle as MuscleGroup, intensity, 0)
-                });
-            }
-        });
-
-        if (activeWorkout && activeWorkout.activeSets && activeWorkout.activeSets.length > 0) {
-            activeWorkout.activeSets.filter((s: any) => s.completed).forEach((setData: any) => {
-                const ex = exercises.find((e: any) => e.id === setData.exerciseId);
-                const muscles = getMuscleGroupsForExercise(setData.exerciseName || ex?.name || '', ex?.muscleGroup || '');
-                const volume = (Number(setData.weight) || 0) * (Number(setData.reps) || 0);
-                muscles.forEach((muscle: MuscleGroup) => {
-                    const existing = merged.get(muscle) || { group: muscle, volume: 0, setCount: 0, repCount: 0, intensity: 0, soreness: 0, recoveryStatus: 'FRESH' as any, lastTrainedDate: new Date().toISOString(), restDaysSince: 0, color: '#64748b' };
-                    const newVolume = existing.volume + volume;
-                    merged.set(muscle, { ...existing, volume: newVolume, setCount: existing.setCount + 1, repCount: existing.repCount + (Number(setData.reps) || 0), intensity: Math.min(10, Math.max(existing.intensity, newVolume / 50)), color: useMuscleStore.getState().getMuscleColor(muscle, Math.min(10, newVolume / 50), existing.soreness) });
-                });
-            });
-        }
-        return merged;
-    }, [muscleStore.muscleData, muscleStore.weeklyData, activeWorkout, exercises]);
-
-    const recoveryInitialData = useMemo(() => {
-        const data: RecoveryData = {};
-        mergedMuscleData.forEach((muscle, group) => {
-            data[group] = {
-                soreness: muscle.soreness,
-                recoveryStatus: muscle.recoveryStatus
-            };
-        });
-        return data;
-    }, [mergedMuscleData]);
-
-    const handleRecoverySave = useCallback(async (data: RecoveryData) => {
-        if (!user?.id) return;
-        try {
-            setMuscleLoading(true);
-            const today = format(new Date(), 'yyyy-MM-dd');
-            const userIdStr = String(user.id);
-
-            for (const [muscleGroup, recoveryInfo] of Object.entries(data)) {
-                await MuscleRepository.saveMuscleRecovery({
-                    userId: userIdStr,
-                    muscleGroup: muscleGroup as MuscleGroup,
-                    date: today,
-                    soreness: recoveryInfo.soreness,
-                    recoveryStatus: recoveryInfo.recoveryStatus,
-                });
-            }
-            await loadHistory(true);
-        } catch (error) {
-            console.error('Error saving recovery data:', error);
-            useAlertStore.getState().showAlert('Error', 'Failed to save recovery data');
-        } finally {
-            setMuscleLoading(false);
-        }
-    }, [user?.id]);
-
-    const renderMuscleTabContent = () => {
-        switch (activeMuscleTab) {
-            case 'visualizer':
-                return (
-                    <View style={{ flex: 1 }}>
-                        <MuscleVisualizer 
-                            muscleData={mergedMuscleData} 
-                            onMuscleSelect={setSelectedMuscle}
-                        />
-                        {selectedMuscle && mergedMuscleData.has(selectedMuscle) && (
-                            <View style={styles.quickStatsRow}>
-                                <View style={styles.quickStatCard}>
-                                    <Text style={styles.quickStatLabel}>Today's volume</Text>
-                                    <Text style={styles.quickStatValue}>
-                                        {mergedMuscleData.get(selectedMuscle)?.volume.toFixed(0)}
-                                        <Text style={styles.quickStatUnit}> kg</Text>
-                                    </Text>
-                                </View>
-                                <View style={styles.quickStatCard}>
-                                    <Text style={styles.quickStatLabel}>Sets</Text>
-                                    <Text style={styles.quickStatValue}>
-                                        {mergedMuscleData.get(selectedMuscle)?.setCount}
-                                    </Text>
-                                </View>
-                            </View>
-                        )}
-                    </View>
-                );
-            case 'recovery':
-                return (
-                    <View style={{ flex: 1 }}>
-                        <MuscleRecoveryTracker 
-                            initialData={recoveryInitialData}
-                            muscleData={mergedMuscleData} 
-                            onSave={handleRecoverySave} 
-                        />
-                    </View>
-                );
-            case 'analytics':
-                if (!Array.from(muscleStore.weeklyData.values()).some(volumes => volumes.some(v => v > 0))) {
-                    return (
-                        <View style={styles.emptyChart}>
-                            <MaterialCommunityIcons name="chart-box-outline" size={36} color={colors.text.tertiary} />
-                            <Text style={styles.emptyText}>No muscle data this week. Log a workout to fill this in.</Text>
-                        </View>
-                    );
-                }
-                return (
-                    <View style={{ flex: 1 }}>
-                        <WeeklyMuscleHeatmap weeklyData={muscleStore.weeklyData} />
-                        <MuscleProgressChart 
-                            muscleData={new Map(Array.from(muscleStore.weeklyData.entries()).map(([mg, volumes]) => {
-                                const vol = volumes.reduce((a, b) => a + b, 0);
-                                return [
-                                    mg as MuscleGroup, 
-                                    { 
-                                        group: mg as MuscleGroup, 
-                                        volume: vol,
-                                        color: useMuscleStore.getState().getMuscleColor(mg as MuscleGroup, vol / 100, 0),
-                                        setCount: 0,
-                                        repCount: 0,
-                                        intensity: vol / 100,
-                                        soreness: 0,
-                                        recoveryStatus: 'FRESH' as const,
-                                        lastTrainedDate: new Date().toISOString(),
-                                        restDaysSince: 0
-                                    }
-                                ];
-                            }))} 
-                        />
-                    </View>
-                );
-        }
-    };
 
     const loadHistory = async (reset = false) => {
         if (!reset) setIsLoading(true);
@@ -220,27 +67,6 @@ export default function ProgressScreen() {
             } else {
                 setWorkouts(wHistory);
                 setWorkoutOffset(wHistory.length);
-            }
-
-            // Load muscle data for the heat map
-            if (user?.id && reset) {
-                try {
-                    setMuscleLoading(true);
-                    const userIdStr = String(user.id);
-                    const todayStats = await MuscleRepository.getTodaysMuscleStats(userIdStr);
-                    const weeklyStats = await MuscleRepository.getWeeklyMuscleStats(userIdStr);
-
-                    if (todayStats.size > 0 || muscleStore.muscleData.size === 0) {
-                        muscleStore.setMuscleData(todayStats);
-                    }
-                    if (weeklyStats.size > 0 || muscleStore.weeklyData.size === 0) {
-                        muscleStore.setWeeklyData(weeklyStats);
-                    }
-                } catch (err) {
-                    console.error("ProgressScreen failed to load muscle data", err);
-                } finally {
-                    setMuscleLoading(false);
-                }
             }
         } finally {
             setIsLoading(false);
@@ -268,24 +94,7 @@ export default function ProgressScreen() {
         setRefreshing(true);
         await loadHistory(true);
 
-        // Refresh muscle data
-        if (user?.id) {
-            try {
-                const userIdStr = String(user.id);
-                const todayStats = await MuscleRepository.getTodaysMuscleStats(userIdStr);
-                const weeklyStats = await MuscleRepository.getWeeklyMuscleStats(userIdStr);
-                
-                if (todayStats.size > 0 || muscleStore.muscleData.size === 0) {
-                    muscleStore.setMuscleData(todayStats);
-                }
-                if (weeklyStats.size > 0 || muscleStore.weeklyData.size === 0) {
-                    muscleStore.setWeeklyData(weeklyStats);
-                }
-            } catch (err) {
-                console.error("ProgressScreen failed to refresh muscle data", err);
-            }
-        }
-
+        await reloadMuscleMap().catch(e => console.warn('Could not reload the body map', e));
         setRefreshing(false);
     };
 
@@ -509,37 +318,7 @@ export default function ProgressScreen() {
                     }
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Visualizer Tab Bar */}
-                    <View style={styles.visualizerTabBar}>
-                        {[
-                            { id: 'visualizer', label: 'Visualization', icon: 'human' },
-                            { id: 'recovery', label: 'Recovery', icon: 'shield-check' },
-                            { id: 'analytics', label: 'Analytics', icon: 'chart-box' },
-                        ].map(tab => (
-                            <TouchableOpacity
-                                key={tab.id}
-                                onPress={() => setActiveMuscleTab(tab.id as any)}
-                                style={[
-                                    styles.visualizerTabItem,
-                                    activeMuscleTab === tab.id && styles.chipActive
-                                ]}
-                            >
-                                <MaterialCommunityIcons 
-                                    name={tab.icon as any} 
-                                    size={16} 
-                                    color={activeMuscleTab === tab.id ? colors.text.inverse : colors.text.secondary} 
-                                />
-                                <Text style={[
-                                    styles.visualizerTabLabel,
-                                    activeMuscleTab === tab.id && styles.chipTextActive
-                                ]} numberOfLines={1}>
-                                    {tab.label}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-
-                    {renderMuscleTabContent()}
+                    <BodyMapPanel />
                 </ScrollView>
             ) : viewMode === 'history' ? (
                 <>
@@ -611,6 +390,19 @@ export default function ProgressScreen() {
 
                     {subViewMode === 'workout' && (
                         <>
+                            <TouchableOpacity style={styles.card} onPress={() => router.push('/strength')} activeOpacity={0.85} accessibilityRole="button">
+                                <View style={[styles.listRow, { marginTop: 0 }]}>
+                                    <View style={[styles.prIcon, { backgroundColor: colors.tint.blueBg }]}>
+                                        <Ionicons name="trending-up" size={20} color={colors.tint.blueText} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.rowTitle}>Strength charts</Text>
+                                        <Text style={styles.rowSub}>See if each exercise is going up</Text>
+                                    </View>
+                                    <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+                                </View>
+                            </TouchableOpacity>
+
                             <View style={styles.card}>
                                 <Text style={styles.heroLabel}>Total volume</Text>
                                 <Text style={styles.heroValue}>
@@ -1047,15 +839,6 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
         justifyContent: 'center',
         paddingVertical: 28,
     },
-    emptyChart: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 28,
-        borderRadius: 26,
-        backgroundColor: colors.background.card,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
     statsGrid: {
         flexDirection: 'row',
         gap: 10,
@@ -1170,57 +953,5 @@ const createStyles = (colors: any, contentTop: number) => StyleSheet.create({
         height: '100%',
         borderRadius: 4,
         backgroundColor: colors.accent.primary,
-    },
-    visualizerTabBar: {
-        flexDirection: 'row',
-        gap: 6,
-        marginBottom: 14,
-    },
-    visualizerTabItem: {
-        flexGrow: 1,
-        minHeight: 44,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 5,
-        paddingHorizontal: 8,
-        borderRadius: borderRadius.full,
-        backgroundColor: colors.background.card,
-        borderWidth: 1,
-        borderColor: colors.border.primary,
-    },
-    visualizerTabLabel: {
-        flexShrink: 1,
-        fontSize: 12,
-        fontWeight: '600',
-        color: colors.text.secondary,
-    },
-    quickStatsRow: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 12,
-    },
-    quickStatCard: {
-        flex: 1,
-        padding: 14,
-        borderRadius: 22,
-        borderWidth: 1,
-        backgroundColor: colors.background.card,
-        borderColor: colors.border.primary,
-    },
-    quickStatValue: {
-        fontFamily: fonts.heading,
-        fontSize: 24,
-        color: colors.text.primary,
-        marginTop: 2,
-    },
-    quickStatUnit: {
-        fontFamily: fonts.headingMedium,
-        fontSize: 13,
-        color: colors.text.tertiary,
-    },
-    quickStatLabel: {
-        fontSize: 12,
-        color: colors.text.tertiary,
     },
 });

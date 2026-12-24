@@ -1,3 +1,5 @@
+import { KeyboardAvoider } from '../KeyboardAvoider';
+import { useBottomSpace } from '../../hooks/useBottomSpace';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +16,7 @@ interface EditSavedMealModalProps {
 
 export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible, meal, onClose, onSave }) => {
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const [name, setName] = useState('');
     const [items, setItems] = useState<SavedMealItem[]>([]);
 
@@ -57,7 +60,7 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
 
     return (
         <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-            <View style={styles.overlay}>
+            <KeyboardAvoider style={styles.overlay}>
                 <View style={[styles.content, { backgroundColor: colors.background.primary }]}>
                     <View style={[styles.header, { borderBottomColor: colors.border.primary }]}>
                         <Text style={[styles.title, { color: colors.text.primary }]}>Edit template</Text>
@@ -133,7 +136,7 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
                         ))}
                     </ScrollView>
 
-                    <View style={[styles.footer, { borderTopColor: colors.border.primary }]}>
+                    <View style={[styles.footer, { paddingBottom: bottomSpace, borderTopColor: colors.border.primary }]}>
                         <TouchableOpacity 
                             style={[styles.saveBtn, { backgroundColor: colors.accent.primary }]}
                             onPress={() => onSave(meal.id, name, items)}
@@ -142,7 +145,7 @@ export const EditSavedMealModal: React.FC<EditSavedMealModalProps> = ({ visible,
                         </TouchableOpacity>
                     </View>
                 </View>
-            </View>
+            </KeyboardAvoider>
         </Modal>
     );
 };

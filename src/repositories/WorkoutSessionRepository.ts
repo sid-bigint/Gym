@@ -7,6 +7,17 @@ export interface SaveSetParams {
     weight: number;
     reps: number;
     rpe?: number | null;
+    type?: string | null;
+}
+
+export interface RecentSet {
+    sessionId: number;
+    exerciseId: number;
+    weight: number;
+    reps: number;
+    type: string | null;
+    rpe: number | null;
+    date: string;
 }
 
 export interface SaveSessionParams {
@@ -35,8 +46,8 @@ export class WorkoutSessionRepository {
                 const exerciseId = Number(s.exerciseId);
                 if (!exerciseId || isNaN(exerciseId) || exerciseId <= 0) continue;
                 await db.runAsync(
-                    'INSERT INTO workout_sets_v2 (session_id, exercise_id, set_number, weight, reps, rpe) VALUES (?, ?, ?, ?, ?, ?)',
-                    [sessionId, exerciseId, i + 1, s.weight, s.reps, s.rpe ?? null]
+                    'INSERT INTO workout_sets_v2 (session_id, exercise_id, set_number, weight, reps, rpe, set_type) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [sessionId, exerciseId, i + 1, s.weight, s.reps, s.rpe ?? null, s.type ?? null]
                 );
             }
         } finally {
@@ -153,6 +164,20 @@ export class WorkoutSessionRepository {
              WHERE ws.exercise_id = ?
              ORDER BY s.date ASC`,
             [exerciseId]
+        );
+    }
+
+    /** Every set since a date, newest workout first. With ids: only those exercises. */
+    static async getRecentSets(userId: number, since: string, exerciseIds?: number[]): Promise<RecentSet[]> {
+        const db = await getDatabase();
+        const filter = exerciseIds ? `AND ws.exercise_id IN (${exerciseIds.map(() => '?').join(', ')})` : '';
+        return db.getAllAsync<RecentSet>(
+            `SELECT ws.session_id as sessionId, ws.exercise_id as exerciseId, ws.weight, ws.reps, ws.set_type as type, ws.rpe, s.date
+             FROM workout_sets_v2 ws
+             JOIN workout_sessions s ON ws.session_id = s.id
+             WHERE s.user_id = ? AND s.date >= ? ${filter}
+             ORDER BY s.date DESC, ws.id ASC`,
+            [userId, since, ...(exerciseIds ?? [])]
         );
     }
 

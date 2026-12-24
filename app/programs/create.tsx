@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { useBottomSpace } from '../../src/hooks/useBottomSpace';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Modal, Platform } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Button } from '../../src/components/Button';
@@ -11,6 +12,48 @@ import { ExerciseSelector } from '../../src/components/ExerciseSelector';
 import { ExerciseDetailsModal } from '../../src/components/ExerciseDetailsModal';
 import { useAlertStore } from '../../src/store/useAlertStore';
 import { KeyboardAwareScreen } from '../../src/components/KeyboardAwareScreen';
+import { Chip, ExerciseThumb, SuggestionList, TipBox } from '../../src/components/workout/parts';
+import { CardioPicker } from '../../src/components/workout/CardioPicker';
+import { SwapSheet } from '../../src/components/workout/SwapSheet';
+import { isCardioBlock, pickCardio } from '../../src/engine/cardio';
+import { doseFor } from '../../src/engine/planner';
+import { PUMP_DOSE } from '../../src/engine/goals';
+import { readTechnique, writeTechnique } from '../../src/engine/technique';
+import { useSuggestable } from '../../src/hooks/useSuggestable';
+import { profileOf } from '../../src/engine/profile';
+import { defaultRest, reviewSession, sessionMinutes, sessionName, suggestNext } from '../../src/engine/session';
+import { useTrainingHistory } from '../../src/services/trainingHistory';
+import { maxLevelFor, useEquipmentSet, useTrainingPrefs } from '../../src/store/useTrainingPrefs';
+
+interface Row {
+    exercise: Exercise; sets: string; reps: string; repsMax: string; rest: string;
+    pump?: boolean;
+    /** Done back to back with the next exercise. */
+    linked?: boolean;
+}
+type Field = 'sets' | 'reps' | 'repsMax' | 'rest';
+
+/** Sensible starting numbers for this exercise and the user's goal. They can all be changed. */
+function rowFor(exercise: Exercise): Row {
+    const { goal, level, cardio } = useTrainingPrefs.getState();
+    if (isCardioBlock(exercise)) return { exercise, sets: '1', reps: String(cardio || 10), repsMax: String(cardio || 10), rest: '0' };
+    const dose = doseFor(exercise, profileOf(exercise).compound ? 'second' : 'small', goal, level);
+    return { exercise, sets: '3', reps: String(dose.repsMin), repsMax: String(dose.repsMax), rest: String(dose.restSeconds) };
+}
+
+/** Numbers the pairs: each linked exercise belongs together with the one after it. Cardio cannot be part of one. */
+function pairNumbers(rows: Row[]): (number | undefined)[] {
+    const numbers: (number | undefined)[] = rows.map(() => undefined);
+    let pair = 0;
+    rows.forEach((row, i) => {
+        const next = rows[i + 1];
+        if (!row.linked || numbers[i] || !next || isCardioBlock(row.exercise) || isCardioBlock(next.exercise)) return;
+        pair++;
+        numbers[i] = pair;
+        numbers[i + 1] = pair;
+    });
+    return numbers;
+}
 
 export default function CreateRoutineScreen() {
     const { id } = useLocalSearchParams();
@@ -21,10 +64,17 @@ export default function CreateRoutineScreen() {
     const updateRoutine = useWorkoutStore(state => state.updateRoutine);
     const routines = useWorkoutStore(state => state.routines);
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [name, setName] = useState('');
-    const [selectedExercises, setSelectedExercises] = useState<{ exercise: Exercise, sets: string, reps: string }[]>([]);
+    const [selectedExercises, setSelectedExercises] = useState<Row[]>([]);
+    const [swapIndex, setSwapIndex] = useState<number | null>(null);
+    const [saving, setSaving] = useState(false);
+    const library = useWorkoutStore(state => state.exercises);
+    const level = useTrainingPrefs(s => s.level);
+    const have = useEquipmentSet();
+    const history = useTrainingHistory(library);
     const [showExerciseSelector, setShowExerciseSelector] = useState(false);
     const [detailExercise, setDetailExercise] = useState<any>(null);
     const initialSelectedIds = useMemo(() => selectedExercises.map(item => item.exercise.id), [selectedExercises]);
@@ -33,21 +83,72 @@ export default function CreateRoutineScreen() {
         loadExercises();
     }, []); // Only load once on mount
 
+    const loadedId = useRef<number | null>(null);
     useEffect(() => {
-        if (!isEditing) return;
+        // Only once: a refresh of the list must not undo what the user is typing.
+        if (!isEditing || loadedId.current === Number(id)) return;
 
         const routine = routines.find(r => r.id === Number(id));
         if (!routine) return;
 
+        loadedId.current = Number(id);
         setName(routine.name);
         setSelectedExercises(
-            (routine.exercises || []).map(re => ({
+            (routine.exercises || []).map((re, i, all) => ({
+                pump: readTechnique(re.technique).technique === 'pump',
+                linked: !!readTechnique(re.technique).superset && all[i + 1]?.technique === re.technique,
                 exercise: re.exercise,
                 sets: String(re.sets || 3),
-                reps: String(re.reps || 10)
+                reps: String(re.reps || 10),
+                repsMax: String(re.repsMax || re.reps || 10),
+                rest: String(re.restSeconds || defaultRest(profileOf(re.exercise)))
             }))
         );
     }, [id, isEditing, routines]);
+
+    const pairs = useMemo(() => pairNumbers(selectedExercises), [selectedExercises]);
+    const suggestable = useSuggestable();
+    const session = useMemo(() => selectedExercises.map((row, i) => ({
+        exercise: row.exercise,
+        sets: Number(row.sets) || 0,
+        reps: ((Number(row.reps) || 0) + (Number(row.repsMax) || Number(row.reps) || 0)) / 2,
+        restSeconds: Number(row.rest) || undefined,
+        superset: pairs[i],
+    })), [selectedExercises, pairs]);
+    const tips = useMemo(() => reviewSession(session), [session]);
+    const suggestions = useMemo(
+        () => (library.length === 0 ? [] : suggestNext({ picked: session, library: suggestable, have, history, limit: 4, maxLevel: maxLevelFor(level) })),
+        [session, library, suggestable, have, history, level]
+    );
+
+    // Cardio is just the last row, so it can be edited, moved or removed like any other exercise.
+    const cardioRow = selectedExercises.find(row => isCardioBlock(row.exercise));
+    const setCardio = (minutes: number) => {
+        useTrainingPrefs.getState().update({ cardio: minutes });
+        const { goal, avoid } = useTrainingPrefs.getState();
+        setSelectedExercises(prev => {
+            const lifts = prev.filter(row => !isCardioBlock(row.exercise));
+            if (minutes === 0) return lifts;
+            const kept = prev.find(row => isCardioBlock(row.exercise))?.exercise;
+            const exercise = kept ?? pickCardio(library, { have, minutes, goal, avoid, lifted: lifts.map(row => row.exercise) })?.exercise;
+            return exercise ? [...lifts, { exercise, sets: '1', reps: String(minutes), repsMax: String(minutes), rest: '0' }] : lifts;
+        });
+    };
+
+    const setField = (idx: number, field: Field, value: string) =>
+        setSelectedExercises(prev => prev.map((row, i) => (i === idx ? { ...row, [field]: value.replace(/[^0-9]/g, '') } : row)));
+    const togglePump = (idx: number) => setSelectedExercises(prev => prev.map((row, i) => {
+        if (i !== idx) return row;
+        if (row.pump) return { ...rowFor(row.exercise), sets: row.sets };
+        return { ...row, pump: true, linked: false, reps: String(PUMP_DOSE.reps[0]), repsMax: String(PUMP_DOSE.reps[1]), rest: String(PUMP_DOSE.rest) };
+    }));
+    const toggleLink = (idx: number) => setSelectedExercises(prev => prev.map((row, i) => (i === idx ? { ...row, linked: !row.linked, pump: false } : row)));
+
+    const move = (idx: number, by: number) => setSelectedExercises(prev => {
+        const next = [...prev];
+        [next[idx], next[idx + by]] = [next[idx + by], next[idx]];
+        return next;
+    });
 
     const handleBack = () => {
         if (router.canGoBack()) {
@@ -58,7 +159,7 @@ export default function CreateRoutineScreen() {
     };
 
     const handleSave = async () => {
-        if (!name.trim()) return useAlertStore.getState().showAlert("Required", "Please enter a routine name");
+        if (saving) return;
         if (selectedExercises.length === 0) return useAlertStore.getState().showAlert("Required", "Please add at least one exercise");
 
         // Validate Inputs
@@ -67,31 +168,38 @@ export default function CreateRoutineScreen() {
             const reps = Number(ex.reps);
             if (!Number.isFinite(sets) || sets < 1) return useAlertStore.getState().showAlert("Invalid Input", `Invalid sets for ${ex.exercise.name}`);
             if (!Number.isFinite(reps) || reps < 1) return useAlertStore.getState().showAlert("Invalid Input", `Invalid reps for ${ex.exercise.name}`);
+            if (!isCardioBlock(ex.exercise) && ex.repsMax && Number(ex.repsMax) < reps) return useAlertStore.getState().showAlert("Check the reps", `For ${ex.exercise.name}, "up to" is lower than the reps.`);
         }
 
-        const payload = selectedExercises.map(e => ({
+        const payload = selectedExercises.map((e, i) => ({
             exerciseId: e.exercise.id,
             sets: Number(e.sets),
-            reps: Number(e.reps)
+            reps: Number(e.reps),
+            repsMax: isCardioBlock(e.exercise) ? Number(e.reps) : Number(e.repsMax) || Number(e.reps),
+            restSeconds: Number(e.rest) || null,
+            technique: writeTechnique({ superset: pairs[i], technique: e.pump ? 'pump' : undefined })
         }));
+        const finalName = name.trim() || sessionName(session);
 
-        if (isEditing) {
-            await updateRoutine(Number(id), name, payload);
-        } else {
-            await createRoutine(name, payload);
+        setSaving(true);
+        try {
+            if (isEditing) await updateRoutine(Number(id), finalName, payload);
+            else await createRoutine(finalName, payload);
+            handleBack();
+        } catch {
+            useAlertStore.getState().showAlert('Could not save', 'Something went wrong while saving. Please try again.');
+        } finally {
+            setSaving(false);
         }
-        handleBack();
     };
 
     const handleExerciseSelection = (newExercises: Exercise[]) => {
         setSelectedExercises(prev => {
             const previousById = new Map(prev.map(item => [item.exercise.id, item]));
 
-            return newExercises.map(ex => previousById.get(ex.id) ?? {
-                exercise: ex,
-                sets: '3',
-                reps: '10'
-            });
+            // Keep the order the user made; new ones go at the end.
+            const picked = new Set(newExercises.map(ex => ex.id));
+            return [...prev.filter(row => picked.has(row.exercise.id)), ...newExercises.filter(ex => !previousById.has(ex.id)).map(rowFor)];
         });
         setShowExerciseSelector(false);
     };
@@ -104,7 +212,7 @@ export default function CreateRoutineScreen() {
                 style={styles.container}
                 contentContainerStyle={styles.mainContent}
                 footer={
-                    <View style={styles.footer}>
+                    <View style={[styles.footer, { paddingBottom: bottomSpace }]}>
                         <Button
                             title={isEditing ? "Update routine" : "Save routine"}
                             style={styles.saveButton}
@@ -126,7 +234,7 @@ export default function CreateRoutineScreen() {
                     <Text style={styles.label}>Routine name</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="e.g., Chest & Triceps"
+                        placeholder={session.length > 0 ? sessionName(session) : 'e.g., Chest & Triceps'}
                         placeholderTextColor={colors.text.tertiary}
                         value={name}
                         onChangeText={setName}
@@ -135,7 +243,10 @@ export default function CreateRoutineScreen() {
 
                 <View style={styles.section}>
                     <View style={styles.sectionRow}>
-                        <Text style={styles.sectionLabel}>Exercises</Text>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.sectionLabel}>Exercises</Text>
+                            {session.length > 0 && <Text style={styles.hint}>{sessionName(session)} · about {sessionMinutes(session)} min</Text>}
+                        </View>
                         <TouchableOpacity style={styles.addExerciseButton} onPress={() => setShowExerciseSelector(true)}>
                             <Ionicons name="add" size={18} color={colors.tint.accentText} />
                             <Text style={styles.addExerciseLink}>Add</Text>
@@ -146,13 +257,20 @@ export default function CreateRoutineScreen() {
                         <View key={`${item.exercise.id}-${idx}`} style={styles.exerciseRow}>
                             <View style={styles.rowHeader}>
                                 <TouchableOpacity style={styles.rowTitle} onPress={() => setDetailExercise(item.exercise)}>
-                                    <View style={styles.rowNumber}>
-                                        <Text style={styles.rowNumberText}>{idx + 1}</Text>
-                                    </View>
+                                    <ExerciseThumb exercise={item.exercise} size={48} />
                                     <Text style={styles.rowName} numberOfLines={2}>{item.exercise.name}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
+                                    style={styles.swapButton}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Swap ${item.exercise.name}`}
+                                    onPress={() => setSwapIndex(idx)}
+                                >
+                                    <Ionicons name="swap-horizontal" size={19} color={colors.text.primary} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
                                     style={styles.removeButton}
+                                    accessibilityRole="button"
                                     accessibilityLabel={`Remove ${item.exercise.name}`}
                                     onPress={() => setSelectedExercises(prev => prev.filter((_, index) => index !== idx))}
                                 >
@@ -160,33 +278,46 @@ export default function CreateRoutineScreen() {
                                 </TouchableOpacity>
                             </View>
                             <View style={styles.rowConfig}>
-                                <View style={styles.configItem}>
-                                    <Text style={styles.configLabel}>Sets</Text>
-                                    <TextInput
-                                        style={styles.configInput}
-                                        keyboardType="numeric"
-                                        value={item.sets}
-                                        placeholder="3"
-                                        placeholderTextColor={colors.text.tertiary}
-                                        onChangeText={(v) => {
-                                            setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, sets: v.replace(/[^0-9]/g, '') } : e));
-                                        }}
-                                    />
-                                </View>
-                                <View style={styles.configItem}>
-                                    <Text style={styles.configLabel}>Reps</Text>
-                                    <TextInput
-                                        style={styles.configInput}
-                                        keyboardType="numeric"
-                                        value={item.reps}
-                                        placeholder="10"
-                                        placeholderTextColor={colors.text.tertiary}
-                                        onChangeText={(v) => {
-                                            setSelectedExercises(prev => prev.map((e, index) => index === idx ? { ...e, reps: v.replace(/[^0-9]/g, '') } : e));
-                                        }}
-                                    />
-                                </View>
+                                {(isCardioBlock(item.exercise)
+                                    ? [['sets', 'Rounds'], ['reps', 'Minutes']] as [Field, string][]
+                                    : [['sets', 'Sets'], ['reps', profileOf(item.exercise).timed ? 'Seconds' : 'Reps'], ['repsMax', 'Up to'], ['rest', 'Rest (s)']] as [Field, string][]
+                                ).map(([field, label]) => (
+                                    <View key={field} style={styles.configItem}>
+                                        <Text style={styles.configLabel}>{label}</Text>
+                                        <TextInput
+                                            style={styles.configInput}
+                                            keyboardType="number-pad"
+                                            maxLength={3}
+                                            value={item[field]}
+                                            onChangeText={v => setField(idx, field, v)}
+                                            accessibilityLabel={`${label} for ${item.exercise.name}`}
+                                        />
+                                    </View>
+                                ))}
                             </View>
+                            {!isCardioBlock(item.exercise) && (
+                                <View style={styles.extras}>
+                                    <Chip label="Pump set" icon="flame-outline" selected={!!item.pump} onPress={() => togglePump(idx)} />
+                                    {selectedExercises[idx + 1] && !isCardioBlock(selectedExercises[idx + 1].exercise) && pairs[idx - 1] !== (pairs[idx] ?? -1) && (
+                                        <Chip label="Superset with next" icon="link-outline" selected={!!pairs[idx]} onPress={() => toggleLink(idx)} />
+                                    )}
+                                </View>
+                            )}
+                            {!!pairs[idx] && pairs[idx - 1] === pairs[idx] && (
+                                <Text style={[styles.hint, { color: colors.tint.blueText }]}>Superset with {selectedExercises[idx - 1].exercise.name}. Rest after both.</Text>
+                            )}
+                            {selectedExercises.length > 1 && (
+                                <View style={styles.moveRow}>
+                                    <TouchableOpacity style={[styles.moveButton, idx === 0 && { opacity: 0.35 }]} disabled={idx === 0} onPress={() => move(idx, -1)} accessibilityRole="button" accessibilityLabel={`Move ${item.exercise.name} up`}>
+                                        <Ionicons name="arrow-up" size={16} color={colors.text.secondary} />
+                                        <Text style={styles.hint}>Earlier</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={[styles.moveButton, idx === selectedExercises.length - 1 && { opacity: 0.35 }]} disabled={idx === selectedExercises.length - 1} onPress={() => move(idx, 1)} accessibilityRole="button" accessibilityLabel={`Move ${item.exercise.name} down`}>
+                                        <Ionicons name="arrow-down" size={16} color={colors.text.secondary} />
+                                        <Text style={styles.hint}>Later</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
                         </View>
                     ))}
 
@@ -199,7 +330,47 @@ export default function CreateRoutineScreen() {
                         </TouchableOpacity>
                     )}
                 </View>
+
+                {selectedExercises.length > 0 && (
+                    <View style={styles.tips}>
+                        <View>
+                            <Text style={styles.sectionLabel}>Cardio at the end?</Text>
+                            <Text style={styles.hint}>Picked to suit this workout. Swap it if you like</Text>
+                        </View>
+                        <CardioPicker value={cardioRow ? Number(cardioRow.reps) || 0 : 0} onChange={setCardio} />
+                    </View>
+                )}
+
+                {tips.length > 0 && <View style={styles.tips}>{tips.map(tip => <TipBox key={tip.text} text={tip.text} tone={tip.kind} />)}</View>}
+
+                {suggestions.length > 0 && (
+                    <View style={styles.tips}>
+                        <View>
+                            <Text style={styles.sectionLabel}>{session.length > 0 ? 'What to add next' : 'Good to start with'}</Text>
+                            <Text style={styles.hint}>Tap to add, tap the picture to see how it works</Text>
+                        </View>
+                        <SuggestionList
+                            suggestions={suggestions}
+                            onDetails={setDetailExercise}
+                            onAdd={exercise => setSelectedExercises(prev => {
+                                if (prev.some(r => r.exercise.id === exercise.id)) return prev;
+                                // Cardio stays last.
+                                return [...prev.filter(r => !isCardioBlock(r.exercise)), rowFor(exercise), ...prev.filter(r => isCardioBlock(r.exercise))];
+                            })}
+                        />
+                    </View>
+                )}
             </KeyboardAwareScreen>
+
+            <SwapSheet
+                exercise={swapIndex === null ? null : selectedExercises[swapIndex]?.exercise ?? null}
+                excludeIds={initialSelectedIds}
+                onClose={() => setSwapIndex(null)}
+                onSwap={exercise => {
+                    setSelectedExercises(prev => prev.map((row, i) => (i === swapIndex ? { ...rowFor(exercise), sets: row.sets } : row)));
+                    setSwapIndex(null);
+                }}
+            />
 
             {/* Exercise Selector Modal */}
             <Modal
@@ -329,19 +500,6 @@ const createStyles = (colors: any) => StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    rowNumber: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        backgroundColor: colors.tint.blueBg,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    rowNumberText: {
-        fontFamily: fonts.heading,
-        fontSize: 16,
-        color: colors.tint.blueText,
-    },
     rowName: {
         flex: 1,
         fontSize: 16,
@@ -356,31 +514,63 @@ const createStyles = (colors: any) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    swapButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.background.elevated,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    hint: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: colors.text.tertiary,
+    },
+    tips: {
+        gap: 12,
+        marginBottom: 24,
+    },
+    extras: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    moveRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    moveButton: {
+        flex: 1,
+        height: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
     rowConfig: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 8,
     },
     configItem: {
         flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
         backgroundColor: colors.background.elevated,
         borderRadius: 16,
-        paddingLeft: 14,
+        paddingTop: 8,
     },
     configLabel: {
-        fontSize: 13,
+        textAlign: 'center',
+        fontSize: 12,
         color: colors.text.tertiary,
     },
     configInput: {
-        flex: 1,
-        minHeight: 48,
-        paddingHorizontal: 14,
+        minHeight: 44,
+        paddingHorizontal: 4,
         paddingVertical: 0,
         color: colors.text.primary,
         fontFamily: fonts.heading,
         fontSize: 18,
-        textAlign: 'right',
+        textAlign: 'center',
     },
     emptyAddCard: {
         borderWidth: 1.5,

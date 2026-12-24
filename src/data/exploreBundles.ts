@@ -338,7 +338,7 @@ export const PREDEFINED_BUNDLES = [
                 name: 'Cardio Core',
                 exercises: [
                     { name: 'Plank', sets: 3, reps: 60 },
-                    { name: 'Bicycling', sets: 1, reps: 1 }, // Need to handle as duration usually
+                    { name: 'Bicycling', sets: 1, reps: 15 }, // minutes
                     { name: 'Crunch Floor', sets: 3, reps: 20 },
                     { name: 'Air Bike', sets: 3, reps: 20 }
                 ]
@@ -565,7 +565,7 @@ export const PREDEFINED_BUNDLES = [
             {
                 name: 'Metcon B',
                 exercises: [
-                    { name: 'Rowing, Stationary', sets: 4, reps: 0 },
+                    { name: 'Rowing, Stationary', sets: 4, reps: 2 },
                     { name: 'Wall Ball', sets: 4, reps: 20 },
                     { name: 'Push-Up', sets: 4, reps: 20 },
                     { name: 'Walking Lunge', sets: 4, reps: 20 }

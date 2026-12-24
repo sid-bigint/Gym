@@ -1,3 +1,4 @@
+import { useBottomSpace } from '../hooks/useBottomSpace';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { useTheme } from '../store/useTheme';
@@ -19,6 +20,7 @@ const EXERCISE_TYPES = ["Bodyweight", "Dumbbell", "Barbell", "Machine", "Cable",
 
 export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerciseModalProps) => {
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const { addExercise } = useWorkoutStore();
 
     const [name, setName] = useState('');
@@ -62,7 +64,7 @@ export const CreateExerciseModal = ({ visible, onClose, onCreated }: CreateExerc
                 style={[styles.container, { backgroundColor: colors.background.primary }]}
                 contentContainerStyle={styles.content}
                 footer={
-                    <View style={[styles.footer, { borderTopColor: colors.border.primary, backgroundColor: colors.tabBar }]}>
+                    <View style={[styles.footer, { paddingBottom: bottomSpace, borderTopColor: colors.border.primary, backgroundColor: colors.tabBar }]}>
                         <Button
                             title={isLoading ? "Creating..." : "Create exercise"}
                             onPress={handleCreate}

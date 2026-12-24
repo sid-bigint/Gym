@@ -1,3 +1,4 @@
+import { useBottomSpace } from '../../hooks/useBottomSpace';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Dimensions, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +32,7 @@ interface LogSet {
 
 export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalProps) {
     const { colors } = useTheme();
+    const bottomSpace = useBottomSpace(20);
     const { exercises, saveWorkoutLog } = useWorkoutStore();
     
     const [selectedDate, setSelectedDate] = useState(new Date());
@@ -246,7 +248,7 @@ export function LogPastWorkoutModal({ visible, onClose }: LogPastWorkoutModalPro
                     style={styles.container}
                     contentContainerStyle={styles.mainContent}
                     footer={
-                        <View style={[styles.footer, { backgroundColor: colors.background.primary, borderTopColor: colors.border.primary }]}>
+                        <View style={[styles.footer, { paddingBottom: bottomSpace, backgroundColor: colors.background.primary, borderTopColor: colors.border.primary }]}>
                             {step === 1 ? (
                                 <Button title="Next: add exercises" onPress={() => setStep(2)} style={styles.footerButton} textStyle={styles.footerButtonText} />
                             ) : (

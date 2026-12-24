@@ -1,3 +1,6 @@
+import { KeyboardAvoider } from '../../src/components/KeyboardAvoider';
+import { useTrainingPrefs } from '../../src/store/useTrainingPrefs';
+import { useBottomSpace } from '../../src/hooks/useBottomSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 import * as ImagePicker from 'expo-image-picker';
@@ -48,6 +51,8 @@ export default function ProfileScreen() {
         openHealthConnectApp,
     } = useHealthConnectStore();
     const { colorScheme, setThemeMode, themeType, setThemeType, colors, initTheme } = useTheme();
+    const bottomSpace = useBottomSpace(20);
+    const { askEffort, update: updateTraining } = useTrainingPrefs();
     const { isSyncing: isBackingUp, lastSyncedAt: lastBackupAt, hasPendingChanges } = useSyncStore();
     const { enabled: remindersEnabled, toggle: toggleReminders } = useReminderSettings();
     const { contentTop } = useScreenPadding();
@@ -527,6 +532,23 @@ export default function ProfileScreen() {
                     />
                     {divider}
                     <SettingsRow
+                        icon="speedometer-outline"
+                        iconBg={colors.tint.orangeBg}
+                        iconColor={colors.tint.orangeText}
+                        title="Rate my sets"
+                        subtitle={askEffort ? 'Asks how hard each set was, for better weights' : 'Weights only follow your reps'}
+                        right={
+                            <Switch
+                                value={askEffort}
+                                onValueChange={value => updateTraining({ askEffort: value })}
+                                trackColor={{ false: colors.border.primary, true: colors.tint.accentBorder }}
+                                thumbColor={askEffort ? colors.accent.primary : colors.text.tertiary}
+                                accessibilityLabel="Rate my sets"
+                            />
+                        }
+                    />
+                    {divider}
+                    <SettingsRow
                         icon="cloud-outline"
                         iconBg={colors.tint.accentBg}
                         iconColor={colors.tint.accentText}
@@ -590,8 +612,8 @@ export default function ProfileScreen() {
                     setNewWeight('');
                 }}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={[styles.modalContent, { backgroundColor: colors.background.primary }]}>
+                <KeyboardAvoider style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.background.primary, paddingBottom: bottomSpace }]}>
                         <View style={[styles.modalHeader, { borderBottomColor: colors.border.primary }]}>
                             <TouchableOpacity
                                 onPress={() => {
@@ -708,7 +730,7 @@ export default function ProfileScreen() {
                             )}
                         </ScrollView>
                     </View>
-                </View>
+                </KeyboardAvoider>
             </Modal>
 
             {/* Delete Confirmation Modal */}

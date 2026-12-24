@@ -1,9 +1,15 @@
 import { endOfMonth, endOfWeek, format, startOfMonth, startOfWeek, subDays } from 'date-fns';
 import { create } from 'zustand';
-import type { MuscleGroup } from './useMuscleStore';
 import { CloudSyncService } from '../services/cloudSyncService';
-import { ActiveSet, ActiveWorkoutSession, Exercise, Routine, WorkoutLog, WorkoutSet, WorkoutStreak } from '../types';
-import RoutineRepository from '../repositories/RoutineRepository';
+import { ActiveSet, ActiveWorkoutSession, Exercise, Routine, WorkoutLog, WorkoutStreak } from '../types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { doseFor } from '../engine/planner';
+import { Effort, NextSets, nextSets, rpeOf } from '../engine/effort';
+import { profileOf } from '../engine/profile';
+import { adviseLoad, LoadAdvice } from '../engine/progression';
+import RoutineRepository, { RoutineExerciseInput } from '../repositories/RoutineRepository';
+import { loadPastSessions } from '../services/trainingHistory';
+import { useTrainingPrefs } from './useTrainingPrefs';
 import WorkoutSessionRepository from '../repositories/WorkoutSessionRepository';
 
 const DEFAULT_STREAK: WorkoutStreak = {
@@ -86,6 +92,59 @@ function buildStreakStats(dates: string[], streakShields: number = 0): WorkoutSt
     };
 }
 
+const ACTIVE_WORKOUT_KEY = '@active_workout';
+let savingActiveWorkout = false;
+
+interface ExercisePlan { exercise: Exercise; sets: number; reps: number; repsMax: number; restSeconds?: number; technique?: string | null }
+
+/** Sets, reps and rest for an exercise that was added on the spot. */
+export function planFor(exercise: Exercise): ExercisePlan {
+    const { goal, level } = useTrainingPrefs.getState();
+    if (profileOf(exercise).unit === 'min') {
+        const minutes = useTrainingPrefs.getState().cardio || 10;
+        return { exercise, sets: 1, reps: minutes, repsMax: minutes };
+    }
+    const dose = doseFor(exercise, profileOf(exercise).compound ? 'second' : 'small', goal, level);
+    return { exercise, sets: 3, reps: dose.repsMin, repsMax: dose.repsMax, restSeconds: dose.restSeconds };
+}
+
+/** Fills in today's weights and reps from what was done before. */
+async function prepareSets(plans: ExercisePlan[]): Promise<{ sets: ActiveSet[]; advice: Record<number, LoadAdvice> }> {
+    const past = await loadPastSessions(plans.map(p => p.exercise.id)).catch(e => {
+        console.error('Could not load earlier sets', e);
+        return new Map() as Awaited<ReturnType<typeof loadPastSessions>>;
+    });
+    const sets: ActiveSet[] = [];
+    const advice: Record<number, LoadAdvice> = {};
+    for (const { exercise, sets: count, reps, repsMax, restSeconds, technique } of plans) {
+        const history = past.get(exercise.id) ?? [];
+        const today = adviseLoad(exercise, history, { sets: count, min: reps, max: repsMax });
+        advice[exercise.id] = today;
+        const before = history[0]?.sets ?? [];
+        const top = Math.max(0, ...before.map(s => s.weight));
+        for (let i = 0; i < count; i++) {
+            const same = before[i];
+            // Warm-ups and lighter build-up sets stay as they were; the advice is for the heavy sets.
+            const buildUp = same && (same.type === 'Warmup' || same.weight < top * 0.9);
+            sets.push({
+                exerciseId: exercise.id,
+                exerciseName: exercise.name,
+                exerciseImage: exercise.images?.[0] || null,
+                setNumber: i + 1,
+                weight: buildUp ? String(same.weight) : today.weight === null ? '' : String(today.weight),
+                reps: String(buildUp ? same.reps : today.reps),
+                completed: false,
+                type: same?.type === 'Warmup' ? 'Warmup' : 'Normal',
+                repsMin: reps,
+                repsMax,
+                restSeconds,
+                technique,
+            });
+        }
+    }
+    return { sets, advice };
+}
+
 interface RoutineAnalytics {
     lastPerformed: string;
     avgDuration: number;
@@ -104,19 +163,28 @@ interface WorkoutState {
     loadExercises: () => Promise<void>;
     loadHistory: (limit?: number, offset?: number, append?: boolean) => Promise<void>;
     addExercise: (exercise: { name: string; muscleGroup: string; type?: string; instructions?: string[]; images?: string[] }) => Promise<Exercise>;
-    createRoutine: (name: string, exercises: { exerciseId: number; sets: number; reps: number }[], programId?: string) => Promise<void>;
-    updateRoutine: (id: number, name: string, exercises: { exerciseId: number; sets: number; reps: number }[]) => Promise<void>;
+    createRoutine: (name: string, exercises: RoutineExerciseInput[], programId?: string) => Promise<void>;
+    /** Saves all days of a program together: either every day is added or none. */
+    createProgram: (programId: string, days: { name: string; exercises: RoutineExerciseInput[] }[]) => Promise<void>;
+    updateRoutine: (id: number, name: string, exercises: RoutineExerciseInput[]) => Promise<void>;
     deleteRoutine: (id: number) => Promise<void>;
     togglePinRoutine: (id: number) => Promise<void>;
     deleteExercise: (id: number) => Promise<void>;
 
     saveWorkoutLog: (routineId: number | null, routineName: string, duration: number, notes: string, sets: any[], customDate?: Date) => Promise<number>;
     deleteWorkoutLog: (id: number) => Promise<void>;
-    getLastWorkoutLog: (routineId: number) => Promise<WorkoutLog | null>;
 
     startWorkout: (routineId: number | null) => Promise<void>;
+    /** Adds an exercise with a few sets, weights filled in from last time. */
+    addActiveExercise: (exercise: Exercise) => Promise<void>;
+    swapActiveExercise: (fromId: number, exercise: Exercise) => Promise<void>;
+    removeActiveExercise: (exerciseId: number) => void;
+    /** Brings back a workout that was running when Android closed the app, and keeps saving it from then on. */
+    restoreActiveWorkout: () => Promise<void>;
     updateActiveSet: (index: number, field: 'weight' | 'reps' | 'type', value: string) => void;
     toggleActiveSet: (index: number) => void;
+    /** Stores how hard a set was and adapts the open sets of the same exercise. */
+    rateActiveSet: (index: number, effort: Effort) => NextSets | null;
     addActiveSet: (exerciseId: number, exerciseName: string) => void;
     removeActiveSet: (index: number) => void;
     finishActiveWorkout: (notes?: string) => Promise<number | null>;
@@ -181,8 +249,7 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
             const { useUserStore } = require('./useUserStore');
             const userId = useUserStore.getState().user?.id;
             if (!userId) {
-                console.error("No user ID found for creating routine");
-                return;
+                throw new Error('No user profile yet');
             }
             await RoutineRepository.insertRoutine(
                 String(name || 'New Routine'),
@@ -194,7 +261,23 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
             CloudSyncService.scheduleBackup('routine-created');
         } catch (e) {
             console.error("Failed to create routine", e);
+            throw e;
         }
+    },
+
+    createProgram: async (programId, days) => {
+        const { useUserStore } = require('./useUserStore');
+        const userId = useUserStore.getState().user?.id;
+        if (!userId) throw new Error('No user profile yet');
+        const added: number[] = [];
+        try {
+            for (const day of days) added.push(await RoutineRepository.insertRoutine(day.name, day.exercises, programId, userId));
+        } catch (e) {
+            for (const id of added) await RoutineRepository.removeRoutine(id).catch(() => {});
+            throw e;
+        }
+        await get().loadRoutines();
+        CloudSyncService.scheduleBackup('program-created');
     },
 
     updateRoutine: async (id, name, exerciseList) => {
@@ -209,6 +292,7 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
             CloudSyncService.scheduleBackup('routine-updated');
         } catch (e) {
             console.error("Failed to update routine", e);
+            throw e;
         }
     },
 
@@ -294,67 +378,9 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
                         weight: isNaN(Number(s.weight)) ? 0 : Number(s.weight),
                         reps: isNaN(Number(s.reps)) ? 0 : Number(s.reps),
                         rpe: s.rpe ? Number(s.rpe) : null,
+                        type: s.type || 'Normal',
                     })),
             });
-
-            // Calculate and save muscle stats
-            try {
-                const { getMuscleGroupsForExercise } = require('../services/muscleCalculationService');
-                const MuscleRepositoryModule = require('../repositories/MuscleRepository').default;
-                const allExercises = get().exercises;
-                const statsMap = new Map<string, { volume: number; setCount: number; repCount: number }>();
-
-                for (const setData of sets) {
-                    const ex = allExercises.find(e => e.id === setData.exerciseId);
-                    const muscles = getMuscleGroupsForExercise(
-                        setData.exerciseName || ex?.name || '',
-                        ex?.muscleGroup || ''
-                    );
-                    const volume = (Number(setData.weight) || 0) * (Number(setData.reps) || 0);
-                    for (const muscle of muscles) {
-                        if (!statsMap.has(muscle)) {
-                            statsMap.set(muscle, { volume: 0, setCount: 0, repCount: 0 });
-                        }
-                        const stat = statsMap.get(muscle)!;
-                        stat.volume += volume;
-                        stat.setCount += 1;
-                        stat.repCount += Number(setData.reps) || 0;
-                    }
-                }
-
-                if (statsMap.size > 0 && userId) {
-                    const dateStr = format(customDate || new Date(), 'yyyy-MM-dd');
-                    const batch = Array.from(statsMap.entries()).map(([muscle, stat]) => ({
-                        userId: String(userId),
-                        muscleGroup: muscle,
-                        date: dateStr,
-                        volume: stat.volume,
-                        setCount: stat.setCount,
-                        repCount: stat.repCount,
-                        intensity: Math.min(10, stat.volume / 50),
-                    }));
-                    await MuscleRepositoryModule.saveMuscleStatsBatch(batch);
-
-                    try {
-                        const useMuscleStore = require('../store/useMuscleStore').default;
-                        const freshStats = await MuscleRepositoryModule.getTodaysMuscleStats(String(userId));
-                        const freshWeekly = await MuscleRepositoryModule.getWeeklyMuscleStats(String(userId));
-                        useMuscleStore.getState().setMuscleData(freshStats);
-                        useMuscleStore.getState().setWeeklyData(freshWeekly);
-
-                        const exerciseList = Array.from(statsMap.entries()).map(([muscle, stat]) => ({
-                            muscleGroup: muscle as MuscleGroup,
-                            exerciseName: 'Workout Session',
-                            volume: stat.volume,
-                        }));
-                        useMuscleStore.getState().setTodaysExercises(exerciseList);
-                    } catch (refreshErr) {
-                        console.warn('Could not refresh muscle store:', refreshErr);
-                    }
-                }
-            } catch (statsErr) {
-                console.error("Failed to calculate and save muscle stats", statsErr);
-            }
 
             const refreshedHistory = await get().getWorkoutHistory(10);
             await get().loadStreak();
@@ -383,68 +409,104 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
         }
     },
 
-    getLastWorkoutLog: async (routineId: number) => {
-        try {
-            const routine = get().routines.find(r => r.id === routineId);
-            if (!routine) return null;
-            return WorkoutSessionRepository.getLastSessionForRoutine(routine.name);
-        } catch (e) {
-            console.error("Failed to get last workout log", e);
-            return null;
-        }
-    },
-
     startWorkout: async (routineId) => {
-        const { routines, getLastWorkoutLog } = get();
-        let activeSets: ActiveSet[] = [];
-        let routineName = 'Quick Workout';
-
-        if (routineId) {
-            const found = routines.find(r => r.id === routineId);
-            if (found) {
-                routineName = found.name;
-                let lastSets: WorkoutSet[] = [];
-                const lastLog = await getLastWorkoutLog(found.id);
-                if (lastLog && lastLog.sets) {
-                    lastSets = lastLog.sets;
-                }
-                if (found.exercises) {
-                    found.exercises.forEach(re => {
-                        const prevSetsForEx = lastSets.filter(ls => ls.exerciseId === re.exerciseId);
-                        for (let i = 0; i < (re.sets || 3); i++) {
-                            const prevSet = prevSetsForEx[i] || (prevSetsForEx.length > 0 ? prevSetsForEx[prevSetsForEx.length - 1] : null);
-                            activeSets.push({
-                                exerciseId: re.exerciseId,
-                                setNumber: i + 1,
-                                weight: prevSet ? String(prevSet.weight) : '',
-                                reps: prevSet ? String(prevSet.reps) : String(re.reps || 10),
-                                completed: false,
-                                exerciseName: re.exercise.name,
-                                exerciseImage: re.exercise.images?.[0] || null,
-                                type: 'Normal',
-                            });
-                        }
-                    });
-                }
-            }
-        }
-
+        const routine = routineId ? get().routines.find(r => r.id === routineId) : undefined;
+        const plans = (routine?.exercises ?? []).map(re => ({
+            exercise: re.exercise,
+            sets: re.sets || 3,
+            reps: re.reps || 10,
+            repsMax: re.repsMax || re.reps || 10,
+            restSeconds: re.restSeconds ?? undefined,
+            technique: re.technique,
+        }));
+        const { sets, advice } = await prepareSets(plans);
         set({
             activeWorkout: {
                 startTime: Date.now(),
                 routineId,
-                routineName,
-                activeSets,
+                routineName: routine?.name ?? 'Quick Workout',
+                activeSets: sets,
                 isRunning: true,
+                advice,
             },
         });
+    },
+
+    addActiveExercise: async (exercise) => {
+        const present = get().activeWorkout?.activeSets.some(s => s.exerciseId === exercise.id);
+        if (!get().activeWorkout || present) return;
+        const { sets, advice } = await prepareSets([planFor(exercise)]);
+        const { activeWorkout } = get();
+        if (!activeWorkout || activeWorkout.activeSets.some(s => s.exerciseId === exercise.id)) return;
+        set({
+            activeWorkout: {
+                ...activeWorkout,
+                activeSets: [...activeWorkout.activeSets, ...sets],
+                advice: { ...activeWorkout.advice, ...advice },
+            },
+        });
+    },
+
+    swapActiveExercise: async (fromId, exercise) => {
+        const old = get().activeWorkout?.activeSets.filter(s => s.exerciseId === fromId) ?? [];
+        const open = old.filter(s => !s.completed).length;
+        if (open === 0) return;
+        const { technique, repsMin, repsMax, restSeconds } = old[0];
+        const plan = { ...planFor(exercise), sets: open, restSeconds, technique };
+        // A pump finisher stays light, whichever exercise it is done with.
+        if (technique === 'pump' && repsMin && repsMax) Object.assign(plan, { reps: repsMin, repsMax });
+        const { sets, advice } = await prepareSets([plan]);
+        const { activeWorkout } = get();
+        if (!activeWorkout || activeWorkout.activeSets.some(s => s.exerciseId === exercise.id)) return;
+        // Sets that are already done stay where they are; only the open ones change.
+        const activeSets: ActiveSet[] = [];
+        let placed = false;
+        const lastDone = activeWorkout.activeSets.map(s => s.exerciseId === fromId && s.completed).lastIndexOf(true);
+        activeWorkout.activeSets.forEach((s, i) => {
+            const isOpen = s.exerciseId === fromId && !s.completed;
+            if (!isOpen) activeSets.push(s);
+            if (!placed && (lastDone >= 0 ? i === lastDone : isOpen)) {
+                activeSets.push(...sets);
+                placed = true;
+            }
+        });
+        set({ activeWorkout: { ...activeWorkout, activeSets, advice: { ...activeWorkout.advice, ...advice } } });
+    },
+
+    removeActiveExercise: (exerciseId) => {
+        const { activeWorkout } = get();
+        if (!activeWorkout) return;
+        set({ activeWorkout: { ...activeWorkout, activeSets: activeWorkout.activeSets.filter(s => s.exerciseId !== exerciseId) } });
+    },
+
+    restoreActiveWorkout: async () => {
+        try {
+            const saved = await AsyncStorage.getItem(ACTIVE_WORKOUT_KEY);
+            if (saved && !get().activeWorkout) {
+                const workout = JSON.parse(saved) as ActiveWorkoutSession;
+                if (Date.now() - workout.startTime < 12 * 60 * 60 * 1000 && workout.activeSets.length > 0) set({ activeWorkout: workout });
+                else await AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY);
+            }
+        } catch (e) {
+            console.warn('Could not restore the running workout', e);
+        }
+        if (!savingActiveWorkout) {
+            savingActiveWorkout = true;
+            useWorkoutStore.subscribe((state, before) => {
+                if (state.activeWorkout === before.activeWorkout) return;
+                const write = state.activeWorkout
+                    ? AsyncStorage.setItem(ACTIVE_WORKOUT_KEY, JSON.stringify(state.activeWorkout))
+                    : AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY);
+                write.catch(e => console.warn('Could not save the running workout', e));
+            });
+        }
     },
 
     updateActiveSet: (index, field, value) => {
         const { activeWorkout } = get();
         if (!activeWorkout) return;
         const newSets = [...activeWorkout.activeSets];
-        newSets[index] = { ...newSets[index], [field]: value };
+        newSets[index] = { ...newSets[index], [field]: value, ...(field === 'type' ? {} : { auto: false }) };
         set({ activeWorkout: { ...activeWorkout, activeSets: newSets } });
     },
 
@@ -452,8 +514,34 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
         const { activeWorkout } = get();
         if (!activeWorkout) return;
         const newSets = [...activeWorkout.activeSets];
-        newSets[index].completed = !newSets[index].completed;
+        const done = { ...newSets[index], completed: !newSets[index].completed };
+        if (!done.completed) done.effort = undefined;
+        newSets[index] = done;
+        // The first set with a weight fills in the empty ones after it, so it is typed only once.
+        if (done.completed && done.weight !== '' && done.type !== 'Warmup') {
+            newSets.forEach((s, i) => {
+                if (i > index && s.exerciseId === done.exerciseId && !s.completed && s.weight === '') newSets[i] = { ...s, weight: done.weight, auto: true };
+            });
+        }
         set({ activeWorkout: { ...activeWorkout, activeSets: newSets } });
+    },
+
+    rateActiveSet: (index, effort) => {
+        const { activeWorkout, exercises } = get();
+        const rated = activeWorkout?.activeSets[index];
+        const exercise = exercises.find(e => e.id === rated?.exerciseId);
+        if (!activeWorkout || !rated || !exercise) return null;
+        const reps = Number(rated.reps) || 0;
+        const next = nextSets(exercise, { weight: Number(rated.weight) || 0, reps }, effort, { min: rated.repsMin ?? reps, max: rated.repsMax ?? reps });
+        const activeSets = activeWorkout.activeSets.map((s, i) => {
+            if (i === index) return { ...s, effort };
+            // Only sets the user has not touched: the same weight as the rated one, or one the app filled in.
+            const untouched = s.auto || s.weight === '' || Number(s.weight) === Number(rated.weight);
+            if (s.exerciseId !== rated.exerciseId || s.completed || s.type !== 'Normal' || !untouched) return s;
+            return { ...s, weight: next.weight === null ? s.weight : String(next.weight), reps: String(next.reps), auto: true };
+        });
+        set({ activeWorkout: { ...activeWorkout, activeSets } });
+        return next;
     },
 
     addActiveSet: (exerciseId, exerciseName) => {
@@ -480,6 +568,10 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
             reps: lastIndex >= 0 ? sets[lastIndex].reps : '10',
             completed: false,
             type: 'Normal',
+            repsMin: lastIndex >= 0 ? sets[lastIndex].repsMin : undefined,
+            repsMax: lastIndex >= 0 ? sets[lastIndex].repsMax : undefined,
+            restSeconds: lastIndex >= 0 ? sets[lastIndex].restSeconds : undefined,
+            technique: lastIndex >= 0 ? sets[lastIndex].technique : undefined,
         };
         if (lastIndex >= 0) {
             sets.splice(lastIndex + 1, 0, newSet);
@@ -520,6 +612,7 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
                 weight: Number(s.weight) || 0,
                 reps: Number(s.reps) || 0,
                 type: s.type || 'Normal',
+                rpe: rpeOf(s.effort),
             }))
         );
         set({ activeWorkout: null });

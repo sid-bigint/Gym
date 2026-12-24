@@ -1,12 +1,11 @@
 import React, { ReactNode } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
     StyleProp,
     StyleSheet,
     View,
     ViewStyle,
 } from 'react-native';
+import { KeyboardAvoider } from './KeyboardAvoider';
 
 interface KeyboardAwareModalProps {
     children: ReactNode;
@@ -22,15 +21,14 @@ export function KeyboardAwareModal({
     keyboardVerticalOffset = 0,
 }: KeyboardAwareModalProps) {
     return (
-        <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <KeyboardAvoider
             keyboardVerticalOffset={keyboardVerticalOffset}
             style={[styles.overlay, overlayStyle]}
         >
             <View style={contentStyle}>
                 {children}
             </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
     );
 }
 
